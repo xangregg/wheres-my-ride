@@ -7,8 +7,8 @@ A color-matching parking puzzle game for the browser, made to share with friends
 - Plain HTML, CSS and JavaScript as classic scripts. No framework, bundler or TypeScript. The game must still open straight from `index.html`.
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
 - `npm test` (seconds): run after any change to `rules.js`.
-- `npm run test:browser` (about three minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
-- Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone width, and in light and dark mode.
+- `npm run test:browser` (about four minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
+- Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone both upright and on its side, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
 
 ## Taste
@@ -40,6 +40,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
 | Messages are pills in the bottom-left corner | A line below the board took space and was easy to miss. There is no message for an ordinary blocked vehicle: the bump and flash say it |
 | Every third level from 12 is a special night (`NIGHTS`): all buses, all slanted, or one big deck | Nothing new happened after level 10. These reuse existing parts, so there are no new rules to learn |
+| Phones get their own layout (`SMALL_SCREEN`): full-width board, messages in the road, and a row of small power-up buttons above the full ones | Messages covered the lot, and the full buttons were off the screen. A small button that spends coins at once takes two taps, because a picture alone doesn't say what it does |
 | Venue names decide the levels | Friends can compare by playing the same venue |
 
 Color shuffle always leaves a winnable position. Airlift, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.

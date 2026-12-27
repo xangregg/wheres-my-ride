@@ -33,6 +33,12 @@
     ];
     const $ = id => document.getElementById(id), svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
+// Phones, upright or on their side, get a layout of their own: the board edge to edge, messages in the road, and a row of small power-up buttons.
+    const SMALL_SCREEN = matchMedia('(max-width: 600px), (max-width: 950px) and (max-height: 500px)');
+    const TAP = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
+    const REACH = 14;                  // px a finger may miss a vehicle by
+    const sizeUp = () => document.documentElement.classList.toggle('small', SMALL_SCREEN.matches);
+    sizeUp();
 
     const fresh = (name, mode) => ({
         name,
@@ -64,6 +70,7 @@
     let shuffling = false;
     let pick = '';
     let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
+    let armed = '';                    // the small button that was tapped once and is waiting for a second tap
     let at = {};                       // where a valet has put vehicles in this level: index to [x, y]
 
     const store = () => {
@@ -116,7 +123,8 @@
     }
 
 // ---------- geometry ----------
-    const W = () => Math.max(level.cols * C + 2 * ROAD, 660), H = () => TOP + level.rows * C + ROAD;
+// A narrower board shows bigger vehicles on a phone. Below 560, vehicles turning into a space brush the next one too much.
+    const W = () => Math.max(level.cols * C + 2 * ROAD, SMALL_SCREEN.matches ? 560 : 660), H = () => TOP + level.rows * C + ROAD;
     const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2, Z = Math.SQRT1_2;
     const pitch = () => Math.min(88, (W() - 130) / s.bays.length);
     const bayX = k => W() / 2 + (k - (s.bays.length - 1) / 2) * pitch();
@@ -349,6 +357,7 @@
         layLine();
         const w = W(), h = H(), lx = LX(), pw = pitch() / 2, lw = level.cols * C, lh = level.rows * C;
         svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        $('stage').style.setProperty('--road-y', `${(Q + BAY + AVE / 2) / h * 100}%`);
         let grid = '';
         for (let x = 1; x < level.cols; x++)
             for (let y = 1; y < level.rows; y++)
@@ -357,7 +366,7 @@
             const x = bayX(k);
             return `<path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}H${x + pw + sl}L${x + pw - sl} ${y1}z" fill="${k === s.temp ? '#ff8a1f33' : '#ffffff16'}"/><path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}M${x + pw - sl} ${y1}L${x + pw + sl} ${y0}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>${k === s.temp ? `<path d="M${x - pw - sl + 5} ${y1 - 1}L${x - pw + sl + 5} ${y0 + 1}M${x + pw - sl - 5} ${y1 - 1}L${x + pw + sl - 5} ${y0 + 1}" stroke="#ff8a1f" stroke-width="4" stroke-dasharray="9 7"/><g id="cones" class="${s.bays[k] === 0 ? 'on' : ''}">${[-.62, 0, .62].map(t => cone(x + t * sl, BAYY - t * sl)).join('')}</g>` : ''}`;
         }).join('');
-        svg.innerHTML = `<defs><clipPath id="pc"><rect width="${PILL}" height="24" rx="12"/></clipPath><clipPath id="cp"><rect width="${w}" height="${h}" rx="18"/></clipPath></defs><g clip-path="url(#cp)">
+        svg.innerHTML = `<defs><clipPath id="pc"><rect width="${PILL}" height="24" rx="12"/></clipPath><clipPath id="cp"><rect width="${w}" height="${h}" rx="${SMALL_SCREEN.matches ? 0 : 18}"/></clipPath></defs><g clip-path="url(#cp)">
 <rect width="${w}" height="${h}" fill="var(--road)"/><rect width="${w}" height="${Q}" fill="var(--walk)"/><path d="M0 ${Q}H${w}" stroke="#ffc62e" stroke-width="5"/>
 <path d="M20 ${LANE}H${w - 20}" stroke="var(--mark)" stroke-width="2.5" stroke-dasharray="14 12" opacity=".55"/>
 ${bays}<rect x="${lx}" y="${TOP}" width="${lw}" height="${lh}" rx="5" fill="var(--lot)"/><path d="${grid}" stroke="var(--mark)" stroke-width="1.5" opacity=".35"/>
@@ -819,6 +828,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function tap(i) {
         if (s.out[i] || shuffling || !$('over').hidden)
             return;
+        if (armed)
+            setPick('');
         if (covered(i))
             return say('Clear the deck to free what’s underneath.');
         const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`, b = R.blocker(level, s, i);
@@ -897,6 +908,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function setPick(kind, one = -1) {
         answered();
+        armed = '';
         pick = kind;
         first = one;
         for (const k of ['lift', 'swap', 'valet'])
@@ -907,6 +919,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             g.classList.toggle('picked', i === first);
         });
         drawSpots();
+        mirror();
     }
 
 // ---------- valet ----------
@@ -930,7 +943,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!spots.length)
             return say(trap ? `Moving that ${name} would trap vehicles for good.` : `That ${name} has no room to move.`);
         setPick('valet', i === first ? -1 : i);
-        say(first < 0 ? 'Pick a vehicle to move.' : 'Now click an outline to move it there.', 'ask');
+        say(first < 0 ? 'Pick a vehicle to move.' : `Now ${TAP.toLowerCase()} an outline to move it there.`, 'ask');
     }
 
 // Like the other power-ups that change the lot, this settles the board first, so no one is still driving through it.
@@ -1132,7 +1145,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function tip(n) {
         if (n === 1)
-            return 'Click a vehicle that has a clear way out. Match the front of the line.';
+            return `${TAP} a vehicle that has a clear way out. Match the front of the line.`;
         if (n === 4)
             return 'New: a parking deck. Drive everything off it to see what’s underneath.';
         if (level.night)
@@ -1171,6 +1184,34 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('sound').setAttribute('aria-pressed', save.sound);
         $('fast').textContent = save.fast ? 'Speed 2×' : 'Speed 1×';
         $('fast').setAttribute('aria-pressed', save.fast);
+        mirror();
+    }
+
+// The small buttons for phones copy the full ones below them: just the picture and the price.
+    const QUICK = ['restart', 'temp', 'hold', 'swap', 'shuffle', 'lift', 'valet', 'peek'];
+    const AT_ONCE = ['temp', 'hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
+    function mirror() {
+        for (const k of QUICK) {
+            const b = $('quick').querySelector(`[data-for=${k}]`), full = $(k);
+            b.hidden = full.hidden;
+            b.disabled = full.disabled;
+            b.setAttribute('aria-pressed', armed === k || full.getAttribute('aria-pressed') === 'true');
+            b.querySelector('span').textContent = k === 'peek' && paid ? 0 : PRICE[k];
+        }
+    }
+
+    function quick(k) {
+        if (!$('over').hidden)
+            return;
+        if (!AT_ONCE.includes(k) || armed === k || k === 'peek' && paid) {
+            if (armed)
+                setPick('');
+            return $(k).click();
+        }
+        setPick('');
+        armed = k;
+        mirror();
+        say(`${$(k).querySelector('b').textContent}: ${$(k).querySelector('small').textContent.toLowerCase()}. ${TAP} again to use it.`, 'ask');
     }
 
     function show(html) {
@@ -1308,7 +1349,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
             ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
-<label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? 'Click a score to replay its venue.' : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`
+<label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`
             : '<button class="big" id="bk">Keep playing</button><button class="alt" id="be">End this game</button>'), true);
         $('box').querySelectorAll('[data-only]').forEach(b => {
             b.onclick = () => {
@@ -1475,8 +1516,21 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         svg.querySelector(v.up >= 0 ? '#lane2' : '#lane').innerHTML = `<g transform="translate(${x} ${y}) rotate(${v.a * 45})">${h}</g>`;
     }
 
+// A finger is wider than a vehicle on a phone. A near miss counts for the closest one, unless two are about as close.
+    function nearest(e) {
+        if (e.pointerType === 'mouse' || e.target.closest?.('.parked'))
+            return -1;
+        const m = svg.getScreenCTM(), x = (e.clientX - m.e) / m.a, y = (e.clientY - m.f) / m.d, onDeck = !!e.target.closest?.('.deck');
+        const near = level.vehicles.map((v, i) => {
+            const [a, b] = home(v), c = R.DX[v.a], d = R.DY[v.a], u = Math.abs((x - a) * c + (y - b) * d) - R.HL(v.len) * C,
+                w = Math.abs((y - b) * c - (x - a) * d) - R.HW * C;
+            return [Math.hypot(Math.max(0, u), Math.max(0, w)) * m.a, i];
+        }).filter(([, i]) => !s.out[i] && !covered(i) && (!onDeck || level.vehicles[i].up >= 0)).sort((p, q) => p[0] - q[0]);
+        return near.length && near[0][0] <= REACH && !(near[1]?.[0] - near[0][0] < 2) ? near[0][1] : -1;
+    }
+
     svg.addEventListener('click', e => {
-        const i = which(e);
+        const i = which(e) >= 0 ? which(e) : nearest(e);
         const spot = e.target.closest?.('.spot');
         if (spot)
             moveTo(+spot.dataset.way);
@@ -1566,7 +1620,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
         }
     });
-    $('scores').onclick = () => {
+    $('scores2').onclick = $('scores').onclick = () => {
         if (!$('box').dataset.panel || $('over').hidden)
             board();
     };
@@ -1613,5 +1667,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             board();
     }
 
+    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i><span></span></b></button>`).join('');
+    $('quick').onclick = e => {
+        const b = e.target.closest('button');
+        if (b)
+            quick(b.dataset.for);
+    };
     boot();
+// Turning a phone changes the size of the board. Drawing it again drops the animation, so check for the end of the level here.
+    SMALL_SCREEN.addEventListener('change', () => {
+        sizeUp();
+        setPick('');
+        render();
+        if ($('over').hidden && (R.won(level, s) || R.stuck(level, s)))
+            settle();
+    });
 }

@@ -18,7 +18,7 @@ Run the tests (Node 20 or later):
 
     npm test
 
-Check the traffic in Chrome, about three minutes (run `npm install` once first):
+Check the traffic in Chrome, about four minutes (run `npm install` once first):
 
     npm run test:browser
 
@@ -29,7 +29,7 @@ Check the traffic in Chrome, about three minutes (run `npm install` once first):
 | `index.html` | The page, its styles and the control panel |
 | `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
 | `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores and saving |
-| `favicon.svg` | The browser tab icon |
+| `favicon.svg`, `apple-touch-icon.png` | The browser tab icon, and the same one for a phone's home screen |
 | `preview.png` | The picture in link previews |
 | `image/` | The picture shown above |
 | `test/` | Tests for `rules.js` |

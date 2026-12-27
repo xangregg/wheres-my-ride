@@ -2,8 +2,9 @@
 // vehicles on the move or at the curb overlap. A level that never finishes means the traffic has deadlocked.
 //
 //   npm install            (once; uses the Chrome you already have)
-//   npm run test:browser              levels 5, 8, 11 and 13, then 8 and 11 again with valet moves along the way
-//   npm run test:browser -- 20 21v    other levels; v adds the valet moves
+//   npm run test:browser              levels 5, 8, 11 and 13, then 8 and 11 with valet moves along the way,
+//                                     and 2 and 6 on a phone
+//   npm run test:browser -- 20 21v 3p other levels; v adds the valet moves, p plays on a phone-sized board
 //
 // Set CHROME_PATH to use another Chromium-based browser.
 import {chromium} from 'playwright-core';
@@ -17,8 +18,9 @@ tab.on('pageerror', e => errors.push(String(e)));
 await tab.goto(page);
 
 let failed = false;
-for (const name of levels.length ? levels : ['5', '8', '11', '13', '8v', '11v']) {
+for (const name of levels.length ? levels : ['5', '8', '11', '13', '8v', '11v', '2p', '6p']) {
     const n = parseInt(name), valet = name.endsWith('v');
+    await tab.setViewportSize(name.endsWith('p') ? {width: 390, height: 664} : {width: 1000, height: 800});
     await tab.evaluate(n => {
         const key = 'loading-zone-1', save = JSON.parse(localStorage.getItem(key));
         Object.assign(save, {name: 'First game', mode: 'easy', n, max: n, ended: 0, coins: 9000, fast: true, ach: {}, game: null});
