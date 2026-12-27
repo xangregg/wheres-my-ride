@@ -4,7 +4,7 @@ A color-matching parking puzzle. You're the dispatcher: send cars, vans and buse
 
 **Play it: https://xangregg.github.io/wheres-my-ride/**
 
-![A crowded parking lot seen from above, with riders in line at the curb and buses picking them up](preview.png)
+![Level 5 in play: riders in line along the curb, three vehicles in the loading spaces, and a parking lot with a deck over part of it](image/game-play-capture.png)
 
 Plain HTML, CSS and JavaScript. There is no build step, and nothing to install to play or to run the main tests.
 
@@ -30,7 +30,8 @@ Check the traffic in Chrome, about two minutes (run `npm install` once first):
 | `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
 | `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores and saving |
 | `favicon.svg` | The browser tab icon |
-| `preview.png` | The picture shown above and in link previews |
+| `preview.png` | The picture in link previews |
+| `image/` | The picture shown above |
 | `test/` | Tests for `rules.js` |
 | `browser/` | A traffic test that plays levels in Chrome |
 | `CLAUDE.md` | Design decisions and working notes, for Claude Code and anyone else picking this up |
