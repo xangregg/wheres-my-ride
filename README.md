@@ -18,7 +18,7 @@ Run the tests (Node 20 or later):
 
     npm test
 
-Check the traffic in Chrome, about two minutes (run `npm install` once first):
+Check the traffic in Chrome, about three minutes (run `npm install` once first):
 
     npm run test:browser
 

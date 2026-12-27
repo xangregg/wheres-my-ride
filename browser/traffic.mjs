@@ -2,13 +2,13 @@
 // vehicles on the move or at the curb overlap. A level that never finishes means the traffic has deadlocked.
 //
 //   npm install            (once; uses the Chrome you already have)
-//   npm run test:browser              levels 5, 8, 11 and 13
-//   npm run test:browser -- 20 21     other levels
+//   npm run test:browser              levels 5, 8, 11 and 13, then 8 and 11 again with valet moves along the way
+//   npm run test:browser -- 20 21v    other levels; v adds the valet moves
 //
 // Set CHROME_PATH to use another Chromium-based browser.
 import {chromium} from 'playwright-core';
 
-const levels = process.argv.slice(2).map(Number).filter(Boolean);
+const levels = process.argv.slice(2).filter(a => parseInt(a));
 const page = new URL('../index.html', import.meta.url).href;
 const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'});
 const tab = await browser.newPage({viewport: {width: 1000, height: 800}});
@@ -17,18 +17,19 @@ tab.on('pageerror', e => errors.push(String(e)));
 await tab.goto(page);
 
 let failed = false;
-for (const n of levels.length ? levels : [5, 8, 11, 13]) {
+for (const name of levels.length ? levels : ['5', '8', '11', '13', '8v', '11v']) {
+    const n = parseInt(name), valet = name.endsWith('v');
     await tab.evaluate(n => {
         const key = 'loading-zone-1', save = JSON.parse(localStorage.getItem(key));
-        Object.assign(save, {name: 'First game', mode: 'easy', n, max: n, ended: 0, coins: 100, fast: true, ach: {}, game: null});
+        Object.assign(save, {name: 'First game', mode: 'easy', n, max: n, ended: 0, coins: 9000, fast: true, ach: {}, game: null});
         localStorage.setItem(key, JSON.stringify(save));
     }, n);
     await tab.reload();
     await tab.waitForSelector('.veh');
-    const r = await tab.evaluate(play, n);
-    const ok = r.finished && !r.overlaps && !errors.length;
+    const r = await tab.evaluate(play, [n, valet]);
+    const ok = r.finished && (!valet || r.slides > 2) && !r.overlaps && !errors.length;
     failed ||= !ok;
-    console.log(`${ok ? 'ok    ' : 'FAILED'} level ${n}: ${r.vehicles} vehicles, ${r.frames} frames, ${r.seconds} s, ${r.overlaps} frames with an overlap` +
+    console.log(`${ok ? 'ok    ' : 'FAILED'} level ${name}: ${r.vehicles} vehicles, ${valet ? `${r.slides} valet moves, ` : ''}${r.frames} frames, ${r.seconds} s, ${r.overlaps} frames with an overlap` +
         (r.overlaps ? ` (worst ${r.worst.toFixed(1)} px: ${r.where})` : '') + (r.finished ? '' : ', NEVER FINISHED'));
 }
 if (errors.length)
@@ -37,7 +38,7 @@ await browser.close();
 process.exit(failed ? 1 : 0);
 
 // Runs in the page. g._p is where ui.js last drew a vehicle: [x, y, degrees, ...].
-async function play(n) {
+async function play([n, valet]) {
     const R = Rules, C = 40, level = R.makeLevel(n, 0, 5), {moves} = R.solve(level, R.start(level));
     const lot = document.querySelector('#scene rect[fill="var(--lot)"]').getBBox();
     const inLot = ([x, y]) => x > lot.x && x < lot.x + lot.width && y > lot.y && y < lot.y + lot.height;
@@ -49,7 +50,7 @@ async function play(n) {
         const a = A.p.map(([x, y]) => x * c + y * d), b = B.p.map(([x, y]) => x * c + y * d);
         return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b));
     }));
-    const out = {vehicles: moves.length, frames: 0, overlaps: 0, worst: 0, where: '', finished: false}, t0 = performance.now();
+    const out = {vehicles: moves.length, frames: 0, slides: 0, overlaps: 0, worst: 0, where: '', finished: false}, t0 = performance.now();
     let running = true;
     const check = () => {
         if (!running)
@@ -70,15 +71,50 @@ async function play(n) {
                 }
             }
         }));
+        // With a valet, also check the ones on the move against those still parked in the lot.
+        const parked = valet ? [...document.querySelectorAll('.veh:not(.parked)')] : [], up = e => level.vehicles[e.dataset.i].up >= 0;
+        for (const g of sent.filter(g => inLot(g._p)))
+            for (const h of parked)
+                if (up(g) === up(h) && depth(box(g), box(h)) > 16) {
+                    bad = true;
+                    out.worst = Math.max(out.worst, depth(box(g), box(h)));
+                    out.where = `#${g.dataset.i} driving into #${h.dataset.i}`;
+                }
         if (bad)
             out.overlaps++;
         requestAnimationFrame(check);
     };
     check();
     const wait = ms => new Promise(r => setTimeout(r, ms));
-    for (const i of moves) {
-        document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    const click = e => e.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    const send = async i => {
+        click(document.querySelector(`.veh[data-i="${i}"]`));
         await wait(60);
+    };
+    if (!valet)
+        for (const i of moves)
+            await send(i);
+    // Now and then move something that leaves the level winnable, while earlier vehicles are still driving.
+    for (let k = 0; valet && k < 200; k++) {
+        const {s, at} = JSON.parse(localStorage.getItem('loading-zone-1')).game, now = R.place(level, at);
+        if (R.won(now, s))
+            break;
+        let next = now;
+        if (k % 4 === 2)
+            for (const i of level.vehicles.keys()) {
+                const v = level.vehicles[i], hid = v.under >= 0 && R.deckBusy(level, s, v.under);
+                const spot = !s.out[i] && !hid && !at[i] && R.valet(now, s, i).spots.find(p => R.solve(p.level, s, 2000).moves);
+                if (!spot)
+                    continue;
+                click(document.getElementById('valet'));
+                click(document.querySelector(`.veh[data-i="${i}"]`));
+                click(document.querySelector(`.spot[data-way="${spot.way}"] .go`));
+                await wait(600);
+                next = spot.level;
+                out.slides++;
+                break;
+            }
+        await send(R.solve(next, s, 20000).moves[0]);
     }
     while (performance.now() - t0 < 90000 && !(out.finished = !document.getElementById('over').hidden))
         await wait(100);

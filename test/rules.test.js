@@ -169,3 +169,51 @@ test('special nights take turns from level 12, and leave the other levels alone'
         }
     }
 });
+
+test('a valet move keeps the lot sound', () => {
+    let moves = 0, reached = 0;
+    for (const n of LEVELS.slice(3, 40)) {
+        let level = levelFor(n, 0, 12);   // enough spaces that random play can still finish
+        const s = R.start(level), r = R.rng(n), before = JSON.stringify(level);
+        for (let k = 0; k < 14 && !over(level, s); k++) {
+            const i = pick(r, level.vehicles.map((_, j) => j).filter(j => !s.out[j] && !(level.vehicles[j].under >= 0 && R.deckBusy(level, s, level.vehicles[j].under))));
+            for (const {to, level: next} of R.valet(level, s, i).spots.slice(0, 1)) {
+                const v = next.vehicles[i], box = v.up >= 0 ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows};
+                assert.deepEqual([v.x, v.y], to);
+                for (const [x, y] of R.corners(v))
+                    assert.ok(x > box.x && y > box.y && x < box.x + box.w && y < box.y + box.h, `level ${n}: left its lot or deck`);
+                next.vehicles.forEach((w, j) => {
+                    if (j !== i && !s.out[j] && (w.up >= 0) === (v.up >= 0))
+                        assert.ok(!R.overlap(v, w), `level ${n}: overlap`);
+                });
+                assert.ok(!R.ringed(next, s), `level ${n}: ring`);
+                level = next;
+                moves++;
+            }
+            R.send(level, s, pick(r, R.freeList(level, s)));
+        }
+        assert.equal(JSON.stringify(levelFor(n, 0, 12)), before, 'the level itself must not change');
+        const {moves: answer} = R.solve(level, s, 3000);
+        if (answer) {
+            play(level, s, answer);
+            assert.ok(R.won(level, s), `level ${n}`);
+            reached++;
+        }
+    }
+    assert.ok(moves > 100 && reached > 10, `${moves} moves, ${reached} levels finished`);
+});
+
+test('a valet refuses a move that would lock vehicles in a ring', () => {
+    let found = 0;
+    for (const n of LEVELS.slice(3, 40)) {
+        const l = levelFor(n), t = R.start(l);
+        l.vehicles.forEach((_, i) => {
+            const {spots, trap} = R.valet(l, t, i), all = [1, -1].map(way => R.rollTo(l, t, i, way)).filter(Boolean);
+            const bad = all.filter(to => R.ringed(R.place(l, {[i]: to}), t));
+            assert.equal(spots.length, all.length - bad.length);
+            assert.equal(trap, bad.length > 0);
+            found += bad.length;
+        });
+    }
+    assert.ok(found > 0);
+});

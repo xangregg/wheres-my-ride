@@ -10,9 +10,9 @@
             ['Casino', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {temp: 40, hold: 40, swap: 50, shuffle: 80, lift: 60, peek: 20, restart: 5};
+    const PRICE = {temp: 40, hold: 40, swap: 50, shuffle: 80, lift: 60, valet: 30, peek: 20, restart: 5};
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
-    const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5};
+    const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
     const COLORS = [
         ['red', '#e8402a', '#fff'], ['blue', '#2b7de0', '#fff'], ['yellow', '#ffcf33', '#3a2c00'], ['green', '#2fa35a', '#fff'],
         ['purple', '#8a4fd0', '#fff'], ['pink', '#ff9ec4', '#4d0f2a'], ['white', '#f4f4f1', '#222']
@@ -63,10 +63,11 @@
     let vis;
     let shuffling = false;
     let pick = '';
-    let first = -1;                    // choosing vehicles for 'lift' or 'swap'; first: the one already picked for a swap
+    let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
+    let at = {};                       // where a valet has put vehicles in this level: index to [x, y]
 
     const store = () => {
-        save.game = {gen: R.GEN, n: save.n, s, moved, peek, paid};
+        save.game = {gen: R.GEN, n: save.n, s, moved, peek, paid, at};
         try { localStorage.setItem(KEY, JSON.stringify(save)); }
         catch { /* play on without saving */ }
     };
@@ -361,7 +362,7 @@
 <path d="M20 ${LANE}H${w - 20}" stroke="var(--mark)" stroke-width="2.5" stroke-dasharray="14 12" opacity=".55"/>
 ${bays}<rect x="${lx}" y="${TOP}" width="${lw}" height="${lh}" rx="5" fill="var(--lot)"/><path d="${grid}" stroke="var(--mark)" stroke-width="1.5" opacity=".35"/>
 ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
-<g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${spots.at(-1)[0] + 14} 12)"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
+<g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g><g id="spots"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${spots.at(-1)[0] + 14} 12)"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
         const at = (sel, ids) => {
             svg.querySelector(sel).innerHTML = ids.map(vehicle).join('');
         }, all = level.vehicles.map((_, i) => i), bayed = s.bays.filter(Boolean).map(b => b.v);
@@ -823,6 +824,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`, b = R.blocker(level, s, i);
         if (pick === 'swap')
             return pickSwap(i);
+        if (pick === 'valet')
+            return pickValet(i);
         if (!s.bays.includes(null))
             return say('Every loading space is taken.');
         if (pick === 'lift' && !liftable(i))
@@ -841,6 +844,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         }
         const lift = pick === 'lift';
+        if (lift && !afford('lift'))
+            return;   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
         moved = true;
         if (lift) {
             pay(PRICE.lift);
@@ -894,12 +899,60 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         answered();
         pick = kind;
         first = one;
-        for (const k of ['lift', 'swap'])
+        for (const k of ['lift', 'swap', 'valet'])
             $(k).setAttribute('aria-pressed', pick === k);
         svg.querySelectorAll('.veh').forEach(g => {
             const i = +g.dataset.i;
-            g.classList.toggle('can', pick === 'lift' ? liftable(i) : pick === 'swap' && swappable(i));
+            g.classList.toggle('can', pick === 'lift' ? liftable(i) : pick === 'swap' ? swappable(i) : pick === 'valet' && first < 0 && spotsFor(i).length > 0);
             g.classList.toggle('picked', i === first);
+        });
+        drawSpots();
+    }
+
+// ---------- valet ----------
+    const spotsFor = i => s.out[i] || covered(i) ? [] : R.valet(level, s, i).spots;
+
+// Outlines of where the picked vehicle would stop. Each is clicked from the middle of the vehicle outward, so that
+// two short moves don't cover each other.
+    function drawSpots() {
+        const box = svg.querySelector('#spots');
+        if (!box)
+            return;
+        box.innerHTML = pick !== 'valet' || first < 0 ? '' : spotsFor(first).map(({way, to}) => {
+            const v = level.vehicles[first], L = R.HL(v.len) * C, w = R.HW * C, d = Math.hypot(to[0] - v.x, to[1] - v.y) * C * way,
+                x = d + way * (L - 9), far = d + way * L;
+            return `<g class="spot" data-way="${way}" tabindex="0" role="button" aria-label="Move it ${way > 0 ? 'forward' : 'back'}" transform="translate(${home(v)}) rotate(${v.a * 45})"><rect class="go" x="${d - L}" y="${-w}" width="${2 * L}" height="${2 * w}" rx="7"/><path d="M${x - way * 6}-7 ${x} 0 ${x - way * 6} 7"/><rect x="${Math.min(0, far)}" y="${-w - 4}" width="${Math.abs(far)}" height="${2 * w + 8}" fill="#0000"/></g>`;
+        }).join('');
+    }
+
+    function pickValet(i) {
+        const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`, {spots, trap} = R.valet(level, s, i);
+        if (!spots.length)
+            return say(trap ? `Moving that ${name} would trap vehicles for good.` : `That ${name} has no room to move.`);
+        setPick('valet', i === first ? -1 : i);
+        say(first < 0 ? 'Pick a vehicle to move.' : 'Now click an outline to move it there.', 'ask');
+    }
+
+// Like the other power-ups that change the lot, this settles the board first, so no one is still driving through it.
+    function moveTo(way) {
+        const i = first, spot = spotsFor(i).find(p => p.way === way);
+        if (!spot || shuffling || !$('over').hidden || !afford('valet'))
+            return;
+        const v = level.vehicles[i], from = home(v);
+        pay(PRICE.valet);
+        level = spot.level;
+        at[i] = spot.to;
+        setPick('');
+        render();
+        store();
+        const g = car(i), to = home(level.vehicles[i]), up = v.up >= 0 ? .25 : 0;
+        shuffling = true;
+        beep(150, .12, 'sawtooth', .03);
+        tween(300 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 2.5, k => {
+            const q = k * k * (3 - 2 * k);
+            put(g, from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q, v.a * 45, 1, up);
+        }).then(() => {
+            shuffling = false;
         });
     }
 
@@ -915,6 +968,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             setPick('swap', i);
             return say(`Now pick another ${kind} to trade colors with.`, 'ask');
         }
+        if (!afford('swap'))
+            return;
         const a = first, was = [s.colors[a], s.colors[i]];
         pay(PRICE.swap);
         [s.colors[a], s.colors[i]] = [was[1], was[0]];
@@ -959,6 +1014,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function temp() {
         if (!R.tempReady(s) || !afford('temp'))
             return;
+        setPick('');
         pay(PRICE.temp);
         R.openTemp(s);
         hide();
@@ -1002,6 +1058,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const t = R.recolor(level, s, Math.random);
         if (!t)
             return say('No shuffle would help here, so you weren’t charged.');
+        setPick('');
         pay(PRICE.shuffle);
         const old = s.colors;
         s = t;
@@ -1100,6 +1157,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('holdn').textContent = s.aside ? 'In use' : 'Set the front group aside';
         $('lift').disabled = poor('lift') && pick !== 'lift';
         $('swap').disabled = poor('swap') && pick !== 'swap';
+        $('valet').disabled = poor('valet') && pick !== 'valet';
         $('tempn').textContent = ready ? 'Closes after one use' : 'Open now';
         const decks = level.decks.some((_, k) => R.deckBusy(level, s, k));
         $('peek').hidden = !level.decks.length;
@@ -1344,8 +1402,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         paid = keep;
         peek = keep && peek;
         s = R.start(level);
+        at = {};
         if (game?.gen === R.GEN && game.n === n && game.s?.out?.length === level.vehicles.length)
-            ({s, moved = false, peek = false, paid = false} = game);
+            ({s, moved = false, peek = false, paid = false, at = {}} = game);
+        if (Object.keys(at).length)
+            level = R.place(level, at);
         setPick('');
         hide();
         render();
@@ -1416,7 +1477,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     svg.addEventListener('click', e => {
         const i = which(e);
-        if (i >= 0)
+        const spot = e.target.closest?.('.spot');
+        if (spot)
+            moveTo(+spot.dataset.way);
+        else if (i >= 0)
             tap(i);
         else if (e.target.closest?.('.deck'))
             say('Clear the deck to see what’s underneath.');
@@ -1430,8 +1494,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     svg.addEventListener('focusout', () => lane(-1));
     svg.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
-            const i = which(e);
-            if (i >= 0) {
+            const i = which(e), spot = e.target.closest?.('.spot');
+            if (spot) {
+                e.preventDefault();
+                moveTo(+spot.dataset.way);
+            }
+            else if (i >= 0) {
                 e.preventDefault();
                 tap(i);
             }
@@ -1480,6 +1548,21 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             else {
                 setPick('');
                 say('No two vehicles of the same size can swap.');
+            }
+        }
+    });
+    $('valet').onclick = idle(() => {
+        if (pick === 'valet')
+            setPick('');
+        else if (!s.bays.includes(null))
+            say('Every loading space is taken.');
+        else if (!R.won(level, s) && afford('valet')) {
+            setPick('valet');
+            if (document.querySelector('.can'))
+                say('Pick a vehicle to move.', 'ask');
+            else {
+                setPick('');
+                say('Nothing here has room to move.');
             }
         }
     });

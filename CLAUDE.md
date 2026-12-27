@@ -7,7 +7,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 - Plain HTML, CSS and JavaScript as classic scripts. No framework, bundler or TypeScript. The game must still open straight from `index.html`.
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
 - `npm test` (seconds): run after any change to `rules.js`.
-- `npm run test:browser` (about two minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
+- `npm run test:browser` (about three minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
 - Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone width, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
 
@@ -31,7 +31,8 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
-| Power-ups appear between levels 2 and 5 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
+| Power-ups appear between levels 2 and 7 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
+| Valet moves a vehicle up or back within the lot, for 30 coins | The first idea was 10 coins. In simulations it rescued a just-lost game about half the time, against 80% for Airlift at 60, so 10 would have left little reason to buy Airlift |
 | No hints | A 10-coin Hint showed one winning move. By the time you wanted it, the level was usually lost already |
 | Pop-up space (one use) | A permanent extra space was removed; it bought an easier level |
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
@@ -40,11 +41,11 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Every third level from 12 is a special night (`NIGHTS`): all buses, all slanted, or one big deck | Nothing new happened after level 10. These reuse existing parts, so there are no new rules to learn |
 | Venue names decide the levels | Friends can compare by playing the same venue |
 
-Color shuffle always leaves a winnable position. Airlift, color swap and waiting area do not promise that.
+Color shuffle always leaves a winnable position. Airlift, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.
 
 ## How it works
 
-**State.** `level` never changes during play. `s` is the state of play: `out` (sent vehicles), `colors`, `bays`, `q` (next rider), `temp` and `aside`. A bay is `null` when free, `{v, n}` when occupied, and `0` when a pop-up space has closed. Use `=== null` to test for a free bay.
+**State.** `level` stays as it was made, except that a valet move replaces it with a copy that has one vehicle somewhere else (`R.place`). `at` records those positions, and is saved with the game. `s` is the state of play: `out` (sent vehicles), `colors`, `bays`, `q` (next rider), `temp` and `aside`. A bay is `null` when free, `{v, n}` when occupied, and `0` when a pop-up space has closed. Use `=== null` to test for a free bay.
 
 **Rules first, animation second.** A click calls `R.send`, which settles everything at once and returns a log. `ui.js` plays the log back: `s.q` is the rules' place in line and `seen` is the place on screen. Clicks are judged by `s`, so a player can click far ahead of the animation. Don't make input wait for animation.
 

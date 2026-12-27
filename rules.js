@@ -6,6 +6,9 @@
     const HW = .39;                                    // half the width of a vehicle, in cells
     const GRAZE = .08;                                 // overlaps thinner than this do not block
     const HL = len => len / 2 - .075;                  // half the length
+    const SLIDE_STEP = .05;                            // cells; how finely a valet move is measured
+    const SLIDE_ROOM = .15;                            // cells left in front of whatever stops it, like neighbors in a fresh lot
+    const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
     const GEN = 4;                                     // raise when generated levels change
 
@@ -153,6 +156,70 @@
     };
     const freeList = (level, s) => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && blocker(level, s, i) < 0);
     const noOtherMove = (level, s, i) => freeList(level, s).every(j => j === i);
+
+// ---------- valet ----------
+// Put vehicles somewhere else: at maps an index to [x, y]. Returns a new level, so the one passed in stays as it was made.
+    const place = (level, at) => link({
+        ...level,
+        vehicles: level.vehicles.map((v, i) => at[i] ? {...v, x: at[i][0], y: at[i][1]} : v)
+    }, GRAZE);
+
+// Vehicles that block each other in a ring can never leave. Fresh levels have none, and a valet move may not make one.
+    function ringed(level, s) {
+        const t = {out: s.out.slice()};
+        for (let f; (f = freeList(level, t)).length;)
+            for (const i of f)
+                t.out[i] = 1;
+        return t.out.includes(0);
+    }
+
+// How much of a vehicle on the ground is under decks that are still in use, as a count of points.
+    function shade(level, s, v) {
+        const ds = level.decks.filter((_, k) => deckBusy(level, s, k)), c = DX[v.a], d = DY[v.a];
+        let n = 0;
+        for (let p = -10; p <= 10; p++)
+            for (const q of [-HW, 0, HW]) {
+                const u = p / 10 * HL(v.len), x = v.x + u * c - q * d, y = v.y + u * d + q * c;
+                if (ds.some(k => inside(k, x, y, -.02)))
+                    n++;
+            }
+        return n;
+    }
+
+// Where vehicle i stops when it rolls forward (way 1) or back (way -1): [x, y], or null when there is no real room.
+// It stays in the lot, or on its deck, and one on the ground goes no farther under a deck than it is already.
+    function rollTo(level, s, i, way) {
+        const v = level.vehicles[i], a = way > 0 ? v.a : (v.a + 4) % 8, up = v.up >= 0,
+            box = up ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows}, dark = up ? 0 : shade(level, s, v);
+        const near = level.vehicles.filter((w, j) => j !== i && !s.out[j] && (w.up >= 0) === up),
+            room = Math.min(99, ...near.map(w => gapTo(v, w, a))) - SLIDE_ROOM;
+        let to = null;
+        for (let k = 1; k * SLIDE_STEP <= room; k++) {
+            const t = k * SLIDE_STEP, w = {...v, x: v.x + DX[a] * t, y: v.y + DY[a] * t};
+            if (!corners(w, v.len / 2 - .02, .48).every(([x, y]) => inside(box, x, y, .06)) || !up && shade(level, s, w) > dark)
+                break;
+            if (t >= SLIDE_MIN && !near.some(o => overlap(w, o)))   // it may squeeze past a neighbor, but not stop there
+                to = [w.x, w.y];
+        }
+        return to;
+    }
+
+// The places a valet can take vehicle i: [{way, to, level}], and whether any was left out because it would make a ring.
+    function valet(level, s, i) {
+        const spots = [];
+        let trap = false;
+        for (const way of [1, -1]) {
+            const to = rollTo(level, s, i, way);
+            if (!to)
+                continue;
+            const next = place(level, {[i]: to});
+            if (ringed(next, s))
+                trap = true;
+            else
+                spots.push({way, to, level: next});
+        }
+        return {spots, trap};
+    }
 
 // The space where someone of color c would board: the matching vehicle with the fewest seats left, or -1.
     function rideFor(level, s, c) {
@@ -565,6 +632,10 @@
         copy,
         blocker,
         noOtherMove,
+        place,
+        ringed,
+        rollTo,
+        valet,
         freeList,
         send,
         board,
