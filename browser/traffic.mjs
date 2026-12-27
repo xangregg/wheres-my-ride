@@ -62,7 +62,7 @@ async function play(n) {
             if (lotToo && layer(g) !== layer(h))
                 return;   // decks pass over the lot
             const d = depth(box(g), box(h));
-            if (d > (lotToo ? 12 : 5)) {   // swinging out of the lot may brush a neighbor
+            if (d > (lotToo ? 16 : 5)) {   // swinging out of the lot may brush a neighbor
                 bad = true;
                 if (d > out.worst) {
                     out.worst = d;

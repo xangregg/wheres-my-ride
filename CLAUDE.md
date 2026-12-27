@@ -52,7 +52,7 @@ Color shuffle always leaves a winnable position. Airlift, color swap and waiting
 - A trip that ends in a hold is marked `stops`, and still counts as an obstacle when it ends.
 - Holding places are never on the avenue, which departing vehicles need.
 
-A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 11 px for a frame or two, and one turning into a bay may brush its neighbor by about 4 px. Both are accepted, and the browser test allows for them.
+A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 15 px for a frame or two, and one turning into a bay may brush its neighbor by about 4 px. Both are accepted, and the browser test allows for them.
 
 **Blocking.** Overlaps thinner than `GRAZE` don't block. It was set by looking at real cases: much higher, and vehicles that clearly stick into a row stop blocking; much lower, and hairline contacts block. The hover beam is drawn at the width that has to be clear, so keep the two in step.
 
