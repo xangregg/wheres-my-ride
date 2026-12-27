@@ -26,13 +26,14 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Sizes 1x2, 1x2.5 and 1x3 with 4, 6 and 8 seats | 1x2, 1x3 and 1x4 packed less interestingly and needed bigger bays |
 | Angled bays at full vehicle size | Vehicles used to shrink to fit; parallel bays would be wider than the lot |
 | Decks hide what is under them | Hidden information, like stacked tiles in Shanghai. It takes away certainty on purpose; power-ups are the answer to it |
-| No undo, and a restart costs 5 coins with no refund | Undo removed the tension, and refunds let you use power-ups and then restart for free |
+| No undo, and a restart costs 10 coins with no refund | Undo removed the tension, and refunds let you use power-ups and then restart for free |
 | No bonuses for skipping power-ups or restarts | You already pay for both |
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
 | Power-ups appear between levels 2 and 7 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
-| Valet moves a vehicle up or back within the lot, for 30 coins | The first idea was 10 coins. In simulations it rescued a just-lost game about half the time, against 80% for Airlift at 60, so 10 would have left little reason to buy Airlift |
+| Valet moves a vehicle up or back within the lot | An idea that replaced Hint: it lets the player rearrange the lot instead of bending the rules |
+| Prices follow how often a power-up saves a just-lost game, and how much skill that takes | In simulations the pop-up space saved 94% with no skill, so it went up to 50. Airlift (82%), swap (72%) and Valet (38%) need the right vehicle, so they went down. A 5-coin restart made every power-up look like a bad deal |
 | No hints | A 10-coin Hint showed one winning move. By the time you wanted it, the level was usually lost already |
 | Pop-up space (one use) | A permanent extra space was removed; it bought an easier level |
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |

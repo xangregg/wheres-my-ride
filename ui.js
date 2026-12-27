@@ -10,7 +10,7 @@
             ['Casino', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {temp: 40, hold: 40, swap: 50, shuffle: 80, lift: 60, valet: 30, peek: 20, restart: 5};
+    const PRICE = {temp: 50, hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20, restart: 10};
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
     const COLORS = [
