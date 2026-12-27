@@ -21,7 +21,7 @@
     const KIND = {2: 'car', 2.5: 'van', 3: 'bus'},
         WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
 // Name, loading spaces, coins to start with. The choice holds for a whole game.
-    const MODES = {easy: ['Easy', 5, 200], medium: ['Medium', 5, 100], hard: ['Hard', 4, 100]};
+    const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
     const ACH = [
         ['open', 'Opening day', 'Finish a level', 20], ['spare', 'Room to spare', 'From level 5, win without filling every space', 30],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 20], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
@@ -29,7 +29,7 @@
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100],
         ['clean', 'Smooth operator', '5 levels in a row, no restarts or power-ups', 60], ['bus', 'Bus depot', 'Fill 25 buses', 40],
         ['crowd', 'Crowd mover', 'Board 1,000 passengers', 60], ['ten', 'Head dispatcher', 'Finish level 10', 60],
-        ['broke', 'Running on fumes', 'Finish a level with under 25 coins', 50], ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50]   // bank stays last: the others can push you over
+        ['broke', 'Running on fumes', 'From level 5, win with under 25 coins', 50], ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50]   // bank stays last: the others can push you over
     ];
     const $ = id => document.getElementById(id), svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -1144,7 +1144,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function win() {
-        const n = save.n, isNew = n >= save.max, broke = save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
+        const n = save.n, isNew = n >= save.max, broke = n >= 5 && save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
         const add = (t, c) => {
             rows.push([t, c]);
             save.coins += c;
