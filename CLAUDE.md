@@ -60,8 +60,6 @@ A bus swinging out of the lot at an angle may brush a neighbor that is still par
 
 **Saves.** `boot` still converts saves from early versions. New fields need a default for saves that lack them.
 
-`window.claude` and the `claude:search` tag are leftovers from when the game was a Claude artifact. They do nothing elsewhere and can go.
-
 ## Deferred ideas
 
 Not planned. Don't start on these or suggest them unless Xan brings them up.

@@ -1505,11 +1505,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
     };
 
-    function boot(d) {
-        let from = d?.save;
-        if (!from)
-            try { from = JSON.parse(localStorage.getItem(KEY)); }
-            catch { /* first visit */ }
+    function boot() {
+        let from;
+        try { from = JSON.parse(localStorage.getItem(KEY)); }
+        catch { /* no storage */ }
         if (from && !from.mode) {                    // saved before difficulties: 4 spaces
             from.mode = 'hard';
             const g = from.game, extra = g?.s ? g.s.bays.length - 4 - (g.s.temp >= 0 ? 1 : 0) : 0;
@@ -1530,19 +1529,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         else
             save.ended = 1;      // first visit: start with the new game form
-        scores = d?.scores || scores;
-        if (!d?.scores)
-            try { scores = JSON.parse(localStorage.getItem(BOARD)) || []; }
-            catch { /* no board yet */ }
+        try { scores = JSON.parse(localStorage.getItem(BOARD)) || []; }
+        catch { /* no storage */ }
         load(save.n, save.game);
         if (save.ended)
             board();
     }
 
-    const hot = window.claude?.hot;
-    hot?.snapshot?.(() => ({save, scores}));
-    if (hot?.ready)
-        hot.ready(boot);
-    else
-        boot(hot?.data ?? {});
+    boot();
 }
