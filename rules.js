@@ -9,7 +9,7 @@
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
     const GEN = 3;                                     // raise when generated levels change
 
-    function rng(seed) {                               // mulberry32
+    function rng(seed) {   // mulberry32
         let a = seed >>> 0;
         return () => {
             a = (a + 0x6D2B79F5) | 0;
@@ -65,7 +65,8 @@
                 near = u;
         };
         P.forEach(([u, t], i) => {
-            if (Math.abs(t) <= hw) see(u);
+            if (Math.abs(t) <= hw)
+                see(u);
             const [u2, t2] = P[(i + 1) % 4];
             for (const e of [-hw, hw])
                 if ((t - e) * (t2 - e) < 0)
@@ -85,14 +86,15 @@
 // A vehicle on a deck may only drive off where the deck meets the edge of the lot.
     function dropsOff(v, a, d, cols, rows) {
         const c = DX[a], s = DY[a], lot = {x: 0, y: 0, w: cols, h: rows};
-        for (const q of [-HW, HW]) for (let t = 0; ; t += .1) {
-            const x = v.x - q * s + t * c;
-            const y = v.y + q * c + t * s;
-            if (!inside(lot, x, y, 0))
-                break;
-            if (!inside(d, x, y))
-                return false;
-        }
+        for (const q of [-HW, HW])
+            for (let t = 0; ; t += .1) {
+                const x = v.x - q * s + t * c;
+                const y = v.y + q * c + t * s;
+                if (!inside(lot, x, y, 0))
+                    break;
+                if (!inside(d, x, y))
+                    return false;
+            }
         return true;
     }
 
@@ -102,7 +104,8 @@
         level.blockers = V.map(v => {
             const a = [];
             V.forEach((w, j) => {
-                if (w === v) return;
+                if (w === v)
+                    return;
                 if (v.under >= 0 && w.up === v.under)
                     a.push([-1, j]);
                 else if ((v.up >= 0) === (w.up >= 0)) {
@@ -290,7 +293,8 @@
                 const m = f.filter(i => s.colors[i] === level.queue[s.q]);
                 send(level, s, pick(r, m.length && r() < .85 ? m : f));
             }
-            if (!won(level, s)) lost++;
+            if (!won(level, s))
+                lost++;
         }
         return lost / runs;
     }
@@ -325,7 +329,7 @@
             for (let t = 0, fits = 0; t < 90 && fits < 14; t++) {
                 const len = pick(r, area < box.w * box.h * .25 ? [3, 3, 2.5, 2] : [2, 2, 2.5, 2.5, 3]);
                 const v = {len, a: tilt ? pick(r, [1, 3]) : r() < .55 ? 0 : 2};
-                if (tilt) {                                  // a grid turned by 45 degrees, so tilted ones sit flush together
+                if (tilt) {   // a grid turned by 45 degrees, so tilted ones sit flush together
                     const u = (Math.floor(r() * 120) - 60 + ou) / 4, w = Math.floor(r() * 32) - 16 + ov;
                     v.x = box.x + box.w / 2 + u * DX[v.a] - w * DY[v.a];
                     v.y = box.y + box.h / 2 + u * DY[v.a] + w * DX[v.a];
@@ -354,7 +358,8 @@
                 vs.push(best);
                 area += best.len;
             }
-            else miss++;
+            else
+                miss++;
         }
         return vs;
     }
@@ -385,10 +390,7 @@
         }
         decks.forEach((d, k) => {
             for (const v of pack(r, d, .72, o.diag, v => [v.a, v.a + 4].some(a => dropsOff(v, a, d, cols, rows))))
-                vs.push({...v,
-                up: k,
-                under: -1
-            });
+                vs.push({...v, up: k, under: -1});
         });
         // Peel from the outside in. Each vehicle gets a direction that is clear once the earlier ones are gone.
         const ways = vs.map(v => [v.a, v.a + 4].filter(a => v.up < 0 || dropsOff(v, a, decks[v.up], cols, rows)).map(a => ({
@@ -427,7 +429,8 @@
 // Play a level backwards from an answer: choose an exit order, then write the line that suits it.
     function attempt(r, o) {
         const plan0 = layout(r, o);
-        if (!plan0.decks) return null;                   // a deck with nothing on it or nothing under it
+        if (!plan0.decks)
+            return null;   // a deck with nothing on it or nothing under it
         const level = link({cols: o.cols, rows: o.rows, ...plan0, bays: o.bays});
         const n = level.vehicles.length;
         level.colors = shuffled(r, Array.from({length: n}, (_, i) => i % o.colors));
@@ -460,8 +463,9 @@
         level.queue = queue;
         level.plan = plan;
         const s = start(level);
-        for (const i of plan) if (send(level, s, i) < 0)
-            return null;   // replay the answer under the real rules
+        for (const i of plan)
+            if (send(level, s, i) < 0)
+                return null;   // replay the answer under the real rules
         return won(level, s) ? level : null;
     }
 
@@ -508,15 +512,18 @@
             return null;
         for (let k = 0; k < 80; k++) {
             const t = copy(s);
-            if (k < 25) for (const ids of groups) {                      // first try mixing everything
-                const c = shuffled(r, ids.map(i => s.colors[i]));
-                ids.forEach((i, j) => {
-                    t.colors[i] = c[j];
-                });
-            } else for (let j = k < 45 ? 6 : k < 65 ? 3 : 1; j > 0; j--) {  // then fewer and fewer swaps
-                const g = pick(r, groups), a = pick(r, g), b = pick(r, g);
-                [t.colors[a], t.colors[b]] = [t.colors[b], t.colors[a]];
-            }
+            if (k < 25)
+                for (const ids of groups) {                      // first try mixing everything
+                    const c = shuffled(r, ids.map(i => s.colors[i]));
+                    ids.forEach((i, j) => {
+                        t.colors[i] = c[j];
+                    });
+                }
+            else
+                for (let j = k < 45 ? 6 : k < 65 ? 3 : 1; j > 0; j--) {  // then fewer and fewer swaps
+                    const g = pick(r, groups), a = pick(r, g), b = pick(r, g);
+                    [t.colors[a], t.colors[b]] = [t.colors[b], t.colors[a]];
+                }
             if (t.colors.every((c, i) => c === s.colors[i]))
                 continue;
             if (solve(level, t, 1500).moves)
