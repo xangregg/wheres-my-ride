@@ -18,7 +18,11 @@ Run the tests (Node 20 or later):
 
     npm test
 
-Check the traffic in Chrome, about four minutes (run `npm install` once first):
+Play through the coins, power-ups, saving and phone layout in Chrome, about half a minute (run `npm install` once first):
+
+    npm run test:play
+
+Check the traffic in Chrome, about four minutes:
 
     npm run test:browser
 
@@ -33,7 +37,7 @@ Check the traffic in Chrome, about four minutes (run `npm install` once first):
 | `preview.png` | The picture in link previews |
 | `image/` | The picture shown above |
 | `test/` | Tests for `rules.js` |
-| `browser/` | A traffic test that plays levels in Chrome |
+| `browser/` | Tests that play the game in Chrome |
 | `CLAUDE.md` | Design decisions and working notes, for Claude Code and anyone else picking this up |
 
 ## Things to know before changing it

@@ -396,6 +396,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 stands(s.aside.from + k, s.aside.from + k - s.aside.base);
         line();
         hud();
+        queueMicrotask(catchUp);   // once the caller has finished
     }
 
     const car = i => svg.querySelector(`.veh[data-i="${i}"]`);
@@ -818,6 +819,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
     }
 
+// Drawing the board again drops the animation that would have ended the level, so check for the end here instead.
+    function catchUp() {
+        if ($('over').hidden && !vis && (R.won(level, s) || R.stuck(level, s)))
+            settle();
+    }
+
 // ---------- moves ----------
     function flash(g) {
         g.classList.remove('flash');
@@ -1025,7 +1032,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function temp() {
-        if (!R.tempReady(s) || !afford('temp'))
+        if (R.won(level, s) || !R.tempReady(s) || !afford('temp'))
             return;
         setPick('');
         pay(PRICE.temp);
@@ -1323,6 +1330,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             $('box').replaceChildren(...b);
             $('over').hidden = false;
         }
+        else
+            catchUp();
     }
 
     let only = 'all';                             // difficulty shown on the board
@@ -1454,8 +1463,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
         $('say').replaceChildren();
         say(moved ? '' : tip(n), 'tip');
-        if (R.stuck(level, s))
-            stuckBox();
     }
 
 // ---------- input ----------
@@ -1595,6 +1602,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     $('swap').onclick = idle(() => {
         if (pick === 'swap')
             setPick('');
+        else if (!s.bays.includes(null))
+            say('Every loading space is taken.');
         else if (afford('swap')) {
             setPick('swap');
             if (document.querySelector('.can'))
@@ -1674,12 +1683,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             quick(b.dataset.for);
     };
     boot();
-// Turning a phone changes the size of the board. Drawing it again drops the animation, so check for the end of the level here.
+// Turning a phone changes the size of the board.
     SMALL_SCREEN.addEventListener('change', () => {
         sizeUp();
         setPick('');
         render();
-        if ($('over').hidden && (R.won(level, s) || R.stuck(level, s)))
-            settle();
     });
 }

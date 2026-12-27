@@ -6,6 +6,7 @@
   "license": "0BSD",
   "scripts": {
     "test": "node --test",
+    "test:play": "node browser/play.mjs",
     "test:browser": "node browser/traffic.mjs"
   },
   "devDependencies": {

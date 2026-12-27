@@ -7,6 +7,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 - Plain HTML, CSS and JavaScript as classic scripts. No framework, bundler or TypeScript. The game must still open straight from `index.html`.
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
 - `npm test` (seconds): run after any change to `rules.js`.
+- `npm run test:play` (half a minute, needs `npm install` once): run after any change to `ui.js` or `index.html`.
 - `npm run test:browser` (about four minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
 - Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone both upright and on its side, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
@@ -51,7 +52,7 @@ Color shuffle always leaves a winnable position. Airlift, color swap, valet and 
 
 **Rules first, animation second.** A click calls `R.send`, which settles everything at once and returns a log. `ui.js` plays the log back: `s.q` is the rules' place in line and `seen` is the place on screen. Clicks are judged by `s`, so a player can click far ahead of the animation. Don't make input wait for animation.
 
-**Redrawing.** `render()` draws from `s` and raises `epoch`, which stops every running animation: a `tween` from an older epoch never resolves. Any code after an `await` must allow for that.
+**Redrawing.** `render()` draws from `s` and raises `epoch`, which stops every running animation: a `tween` from an older epoch never resolves. Any code after an `await` must allow for that. The end of a level is normally noticed when the last animation finishes, so `render()` also calls `catchUp`, or a win could be lost.
 
 **Traffic.** Each trip is a known function of time, so a vehicle starts only when its whole trip is clear of every trip under way. If it can't go all the way, it holds on a side road, but only where it blocks no vehicle sent before it. These rules prevent deadlock:
 - A vehicle only ever waits for vehicles sent earlier (`n`), never later ones.

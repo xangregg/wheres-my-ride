@@ -1,0 +1,347 @@
+// Plays the game in a real browser and checks what the rules tests can't see: coins, unlocks, saving, power-up buttons,
+// the phone layout, and that every level ends with a box that lets the player go on.
+//
+//   npm install          (once; uses the Chrome you already have)
+//   npm run test:play
+//   npm run test:play -- valet       only the checks with "valet" in their name
+//
+// Set CHROME_PATH to use another Chromium-based browser.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+
+const page = new URL('../index.html', import.meta.url).href;
+const KEY = 'loading-zone-1', BOARD = 'loading-zone-scores';
+const DESKTOP = {viewport: {width: 1000, height: 760}};
+const PHONE = {viewport: {width: 390, height: 664}, hasTouch: true, isMobile: true};
+const END_WAIT = 30000; // ms for the last vehicles of a level to drive off
+const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'});
+
+// ---------- helpers ----------
+// A page partway through a game. save: fields to set in the saved game. scores: finished games.
+async function open(save, {device = DESKTOP, scores = []} = {}) {
+    const context = await browser.newContext(device), tab = await context.newPage();
+    tab.errors = [];
+    tab.on('pageerror', e => tab.errors.push(String(e)));
+    await tab.goto(page);
+    if (save) {
+        await tab.evaluate(([KEY, BOARD, save, scores]) => {
+            const old = JSON.parse(localStorage.getItem(KEY));
+            localStorage.setItem(KEY, JSON.stringify({
+                ...old, name: 'First game', mode: 'medium', max: save.n, ended: 0, coins: 500, fast: true, ach: {}, game: null, ...save
+            }));
+            localStorage.setItem(BOARD, JSON.stringify(scores));
+        }, [KEY, BOARD, save, scores]);
+        await reload(tab);
+    }
+    return tab;
+}
+
+async function reload(tab) {
+    await tab.reload();
+    await tab.waitForSelector('#pad', {state: 'attached'});     // the board is drawn; after a win it has no vehicles
+}
+
+const coins = async tab => Number(await tab.textContent('#coins'));
+const saved = tab => tab.evaluate(KEY => JSON.parse(localStorage.getItem(KEY)), KEY);
+const said = tab => tab.evaluate(() => [...document.querySelectorAll('#say p')].at(-1)?.textContent ?? '');
+const powers = tab => tab.evaluate(() => [...document.querySelectorAll('aside > button')].filter(b => !b.hidden).map(b => b.id).sort().join(' '));
+const click = (tab, selector) => tab.evaluate(q => document.querySelector(q).dispatchEvent(new MouseEvent('click', {bubbles: true})), selector);
+const place = (tab, i) => tab.evaluate(i => document.querySelector(`.veh[data-i="${i}"]`)._p.slice(0, 2).map(Math.round), i);
+
+// Click through a whole level at once, far ahead of the animation. how: 'win' or 'jam', which fills the spaces with the wrong colors.
+const rush = (tab, how) => tab.evaluate(([how, KEY]) => {
+    const {n, mode} = JSON.parse(localStorage.getItem(KEY)), level = Rules.makeLevel(n, 0, mode === 'hard' ? 4 : 5), s = Rules.start(level);
+    const send = i => {
+        Rules.send(level, s, i);
+        document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    };
+    if (how === 'win')
+        Rules.solve(level, s).moves.forEach(send);
+    else
+        while (!Rules.stuck(level, s)) {
+            const free = Rules.freeList(level, s);
+            send(free.find(i => s.colors[i] !== level.queue[s.q]) ?? free[0]);
+        }
+}, [how, KEY]);
+
+// ---------- checks ----------
+const checks = {
+    async 'a new player sees the goal, and only Restart'() {
+        const tab = await open();
+        assert.match(await tab.textContent('#box'), /match the colors at the front of the line/);
+        await tab.click('#nf .big');
+        assert.equal(await powers(tab), 'restart');
+        assert.match(await said(tab), /clear way out/);
+        assert.equal(await coins(tab), 50);
+        return tab;
+    },
+
+    async 'power-ups appear level by level, and stay for a player who has met them'() {
+        const seen = [];
+        for (const n of [2, 3, 5, 7]) {
+            const tab = await open({n});
+            seen.push((await powers(tab)).split(' ').length);
+            assert.match(await said(tab), /^New: /);
+            await tab.context().close();
+        }
+        assert.deepEqual(seen, [2, 4, 7, 8]);          // level 5 and 7 have a deck, so Peek is there too
+        const tab = await open({n: 1}, {scores: [{date: 1, name: 'x', mode: 'easy', level: 7, ppl: 1, coins: 1}]});
+        assert.equal(await powers(tab), 'hold lift restart shuffle swap temp valet');
+        return tab;
+    },
+
+    async 'each power-up charges the price on its button, and is off when that is one coin too much'() {
+        let tab;
+        for (const id of ['temp', 'hold', 'swap', 'shuffle', 'lift', 'valet', 'peek', 'restart']) {
+            tab = await open({n: 11});
+            const price = Number(await tab.innerText(`#${id} .price`));
+            await use(tab, id);
+            assert.equal(500 - await coins(tab), price, id);
+            await tab.context().close();
+            tab = await open({n: 11, coins: price - 1});
+            assert.ok(await tab.isDisabled(`#${id}`), `${id} with one coin too few`);
+            if (id !== 'restart')
+                await tab.context().close();
+        }
+        return tab;
+    },
+
+    async 'spending on Peek halfway through a power-up cannot take coins below zero'() {
+        let tab;
+        for (const id of ['swap', 'lift', 'valet']) {
+            tab = await open({n: 11});
+            const price = Number(await tab.innerText(`#${id} .price`));
+            await tab.context().close();
+            tab = await open({n: 11, coins: price + 5});
+            await tab.click(`#${id}`);
+            await tab.click('#peek');
+            const left = await coins(tab);
+            await finish(tab, id);
+            assert.equal(await coins(tab), left, id);
+            assert.match(await said(tab), /^You need/);
+        }
+        return tab;
+    },
+
+    async 'a valet move is saved, survives a shuffle, and is undone by a restart'() {
+        const tab = await open({n: 8});
+        await tab.click('#valet');
+        const i = await tab.evaluate(() => Number(document.querySelector('.veh.can').dataset.i)), before = await place(tab, i);
+        await click(tab, `.veh[data-i="${i}"]`);
+        await tab.keyboard.press('Escape');
+        assert.equal(await tab.locator('.spot').count(), 0);
+        assert.equal(await coins(tab), 500);
+        await tab.click('#valet');
+        await click(tab, `.veh[data-i="${i}"]`);
+        await tab.locator('.spot').first().focus();
+        await tab.keyboard.press('Enter');
+        await tab.waitForTimeout(1200);
+        const after = await place(tab, i);
+        assert.notDeepEqual(after, before);
+        await reload(tab);
+        assert.deepEqual(await place(tab, i), after);
+        await tab.click('#shuffle');
+        assert.deepEqual(await place(tab, i), after);
+        await tab.waitForTimeout(1000);
+        await tab.click('#restart');
+        await tab.click('#cy');
+        assert.deepEqual(await place(tab, i), before);
+        return tab;
+    },
+
+    async 'winning pays, and goes on to the next level'() {
+        const tab = await open({n: 2});
+        await rush(tab, 'win');
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.ok(await coins(tab) >= 500 + 24 + 20);        // the level and Opening day
+        await tab.click('#go');
+        assert.equal(await tab.textContent('#lv'), 'Level 3');
+        return tab;
+    },
+
+    async 'Running on fumes counts from level 5, under 25 coins'() {
+        const ach = {pair: 1, triple: 1, first: 1, last: 1, both: 1};    // already earned, so that nothing pays before the end
+        const runs = [[4, 0, false], [5, 24, true], [5, 25, false]].map(async ([n, c, want]) => {
+            const tab = await open({n, coins: c, ach});
+            await rush(tab, 'win');
+            await tab.waitForSelector('#go', {timeout: END_WAIT});
+            assert.equal((await tab.textContent('#box')).includes('Running on fumes'), want, `level ${n} with ${c}`);
+            return tab;
+        });
+        return (await Promise.all(runs))[0];
+    },
+
+    // The end of a level is normally noticed when the last animation finishes. These cut that animation short.
+    async 'a win survives a reload during the last animation, and pays once'() {
+        const tab = await open({n: 2});
+        await rush(tab, 'win');
+        const before = await coins(tab);
+        await reload(tab);
+        await tab.waitForSelector('#go', {timeout: 3000});
+        const paid = await coins(tab);
+        assert.ok(paid >= before + 24);
+        await reload(tab);
+        assert.equal(await tab.textContent('#lv'), 'Level 3');
+        assert.equal(await coins(tab), paid);
+        return tab;
+    },
+
+    async 'a pop-up space is not sold once the level is won'() {
+        const tab = await open({n: 2});
+        await rush(tab, 'win');
+        const before = await coins(tab);
+        await click(tab, '#temp');
+        assert.equal(await coins(tab), before);
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        return tab;
+    },
+
+    async 'a win survives a change of screen size, with or without a box open'() {
+        let tab;
+        for (const box of [false, true]) {
+            tab = await open({n: 2}, {device: {viewport: {width: 500, height: 760}}});
+            await rush(tab, 'win');
+            if (box)
+                await click(tab, '#scores2');
+            await tab.setViewportSize(DESKTOP.viewport);
+            if (box)
+                await tab.click('#bk');
+            await tab.waitForSelector('#go', {timeout: 3000});
+        }
+        return tab;
+    },
+
+    async 'gridlock offers a way on, also after a reload'() {
+        const tab = await open({n: 6});
+        await rush(tab, 'jam');
+        await reload(tab);
+        await tab.waitForSelector('#sr', {timeout: 3000});
+        const before = await coins(tab);
+        await tab.click('#st');
+        assert.equal(before - await coins(tab), 50);
+        assert.ok(await tab.isHidden('#over'));
+        return tab;
+    },
+
+    async 'gridlock in level 1 offers no power-up the player has not met'() {
+        const tab = await open({n: 1});
+        await rush(tab, 'jam');
+        await tab.waitForSelector('#sr', {timeout: END_WAIT});
+        assert.equal(await tab.locator('#st, #sh').count(), 0);
+        return tab;
+    },
+
+    async 'nothing that cannot help is sold once every space is taken'() {
+        const tab = await open({n: 11});
+        await rush(tab, 'jam');
+        const before = await coins(tab);
+        for (const id of ['swap', 'lift', 'valet', 'shuffle']) {
+            await click(tab, `#${id}`);
+            assert.equal(await tab.locator('.veh.can').count(), 0, id);
+        }
+        assert.equal(await coins(tab), before);
+        return tab;
+    },
+
+    async 'ending a game puts it on the board'() {
+        const tab = await open({n: 4, coins: 77});
+        await tab.click('#scores');
+        await tab.click('#be');
+        await tab.click('#ey');
+        const [score] = await tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)), BOARD);
+        assert.deepEqual([score.name, score.level, score.coins], ['First game', 4, 77]);
+        assert.ok(await tab.isVisible('#nf'));
+        return tab;
+    },
+
+    async 'phone: small buttons explain on the first tap and buy on the second'() {
+        const tab = await open({n: 11}, {device: PHONE}), small = id => `#quick [data-for=${id}]`;
+        for (const id of ['temp', 'hold', 'peek', 'shuffle']) {
+            const before = await coins(tab);
+            await tab.tap(small(id));
+            assert.equal(await coins(tab), before, id);
+            assert.match(await said(tab), /Tap again/);
+            await tab.tap(small(id));
+            assert.equal(before - await coins(tab), Number(await tab.textContent(`#${id} .price`)), id);
+        }
+        return tab;
+    },
+
+    async 'phone: the board is full width, the row is on screen, and nothing scrolls sideways'() {
+        let tab;
+        for (const [width, height] of [[390, 664], [320, 568], [844, 390]]) {
+            tab = await open({n: 11}, {device: {...PHONE, viewport: {width, height}}});
+            const r = await tab.evaluate(() => {
+                const board = document.querySelector('#scene').getBoundingClientRect(), row = document.querySelector('#quick').getBoundingClientRect();
+                return {width: board.width, bottom: Math.max(row.bottom, board.bottom), page: document.documentElement.scrollWidth};
+            });
+            if (width < height)
+                assert.equal(r.width, width);
+            assert.ok(r.bottom <= height + 1, `${width}x${height}: ends at ${r.bottom}`);
+            assert.ok(r.page <= width, `${width}x${height}: ${r.page} wide`);
+        }
+        return tab;
+    },
+
+    async 'phone: a near miss counts for the closest vehicle'() {
+        const tab = await open({n: 1}, {device: PHONE});
+        const p = await tab.evaluate(() => {      // a point 9 px to the side of a free vehicle, away from the others
+            const level = Rules.makeLevel(1, 0, 5), boxes = [...document.querySelectorAll('.veh')].map(g => [Number(g.dataset.i), g.querySelector('.body').getBoundingClientRect()]);
+            const away = (r, x, y) => Math.hypot(Math.max(r.x - x, 0, x - r.right), Math.max(r.y - y, 0, y - r.bottom));
+            for (const [i, r] of boxes.filter(([i]) => Rules.freeList(level, Rules.start(level)).includes(i)))
+                for (const [x, y] of [[r.x + r.width / 2, r.y - 9], [r.x + r.width / 2, r.bottom + 9], [r.x - 9, r.y + r.height / 2], [r.right + 9, r.y + r.height / 2]])
+                    if (boxes.every(([j, o]) => j === i || away(o, x, y) > 15))
+                        return {i, x, y};
+        });
+        await tab.touchscreen.tap(p.x, p.y);
+        const {game} = await saved(tab);
+        assert.deepEqual(game.s.out.flatMap((o, i) => o ? [i] : []), [p.i]);
+        return tab;
+    }
+};
+
+// Use a power-up all the way.
+async function use(tab, id) {
+    if (id === 'restart')
+        await tab.evaluate(() => {      // there has to be something to restart
+            const level = Rules.makeLevel(11, 0, 5), i = Rules.freeList(level, Rules.start(level))[0];
+            document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        });
+    await tab.click(`#${id}`);
+    await finish(tab, id);
+}
+
+// The clicks that follow the button.
+async function finish(tab, id) {
+    if (id === 'restart')
+        await tab.click('#cy');
+    if (['swap', 'lift', 'valet'].includes(id))
+        await click(tab, '.veh.can');
+    if (id === 'swap')
+        await click(tab, '.veh.can:not(.picked)');
+    if (id === 'valet')
+        await click(tab, '.spot .go');
+}
+
+// ---------- run ----------
+const AT_ONCE = 6;       // checks running side by side
+const wanted = Object.entries(checks).filter(([name]) => name.toLowerCase().includes((process.argv[2] || '').toLowerCase()));
+let failed = 0;
+await Promise.all(Array.from({length: AT_ONCE}, async () => {
+    while (wanted.length) {
+        const [name, check] = wanted.shift();
+        try {
+            const tab = await check();
+            assert.deepEqual(tab.errors, []);
+            await tab.context().close();
+            console.log(`ok      ${name}`);
+        }
+        catch (e) {
+            failed++;
+            console.log(`FAILED  ${name}\n        ${e.message.split('\n').slice(0, 4).join('\n        ')}`);
+        }
+    }
+}));
+await browser.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);
