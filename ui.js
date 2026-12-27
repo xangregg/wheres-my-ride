@@ -11,6 +11,8 @@
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
     const PRICE = {temp: 40, hold: 40, swap: 50, shuffle: 80, lift: 60, hint: 10, peek: 20, restart: 5};
+// The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
+    const UNLOCK = {hint: 1, temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5};
     const COLORS = [
         ['red', '#e8402a', '#fff'], ['blue', '#2b7de0', '#fff'], ['yellow', '#ffcf33', '#3a2c00'], ['green', '#2fa35a', '#fff'],
         ['purple', '#8a4fd0', '#fff'], ['pink', '#ff9ec4', '#4d0f2a'], ['white', '#f4f4f1', '#222']
@@ -1091,6 +1093,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
     }
 
+// The farthest level reached in finished games. Power-ups met in one game stay available in the next.
+    const farthest = () => Math.max(0, ...scores.map(r => +r.level || 0));
+    const unlocked = k => Math.max(save.max, farthest()) >= UNLOCK[k];
+
+    function tip(n) {
+        if (n === 1)
+            return 'Click a vehicle that has a clear way out. Match the front of the line.';
+        if (n === 4)
+            return 'New: a parking deck. Drive everything off it to see what’s underneath.';
+        const names = Object.keys(UNLOCK).filter(k => UNLOCK[k] === n && farthest() < n).map(k => $(k).querySelector('b').textContent.toLowerCase());
+        return names.length ? `New: ${names.join(' and ')}.` : '';
+    }
+
 // ---------- panels ----------
     function hud() {
         tint();
@@ -1099,6 +1114,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('gname').textContent = `${save.name}, ${MODES[save.mode][0].toLowerCase()}`;
         $('restart').disabled = save.ended || !moved || save.coins < PRICE.restart;
         const poor = k => save.coins < PRICE[k], ready = R.tempReady(s);
+        for (const k in UNLOCK)
+            $(k).hidden = !unlocked(k);
         $('temp').disabled = !ready || poor('temp');
         $('shuffle').disabled = poor('shuffle');
         $('hint').disabled = poor('hint');
@@ -1251,7 +1268,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         })}</b>${save.ended ? `<button type="button" class="again" title="Play this venue again">${esc(r.name)}</button>` : `<small>${esc(r.name)}</small>`}</td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${num(r.ppl)}</td><td>${num(r.coins)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const tabs = [['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${t}</button>`).join('');
-        const table = !scores.length ? (save.ended ? '<p>You’re the dispatcher: you decide which ride pulls up to the curb next.</p>' : '<p>No finished games yet. End a game to put it on the board.</p>')
+        const table = !scores.length ? (save.ended ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>' : '<p>No finished games yet. End a game to put it on the board.</p>')
             : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
@@ -1333,8 +1350,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function stuckBox() {
-        const brief = R.tempReady(s), need = COLORS[level.queue[s.q]][0];
-        show(`<h2 id="bt">Gridlock</h2><p>Every space is taken and the next person needs a ${need} ride.</p>${brief ? `<button class="alt" id="st" ${save.coins < PRICE.temp ? 'disabled' : ''}>Pop-up space for ${PRICE.temp} coins</button>` : ''}${!s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button>`);
+        const brief = unlocked('temp') && R.tempReady(s), need = COLORS[level.queue[s.q]][0];
+        show(`<h2 id="bt">Gridlock</h2><p>Every space is taken and the next person needs a ${need} ride.</p>${brief ? `<button class="alt" id="st" ${save.coins < PRICE.temp ? 'disabled' : ''}>Pop-up space for ${PRICE.temp} coins</button>` : ''}${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button>`);
         $('se').onclick = askEnd;
         $('sr').onclick = restart;
         if (brief)
@@ -1357,7 +1374,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         render();
         store();
         $('say').replaceChildren();
-        say(moved ? '' : n === 1 ? 'You’re the dispatcher. Click a vehicle that has a clear way out of the lot.' : n === 4 ? 'New: a parking deck. Drive everything off it to see what’s underneath.' : '', 'tip');
+        say(moved ? '' : tip(n), 'tip');
         if (R.stuck(level, s))
             stuckBox();
     }

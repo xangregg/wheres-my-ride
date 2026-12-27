@@ -31,6 +31,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
+| Power-ups appear between levels 1 and 5 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
 | Pop-up space (one use) | A permanent extra space was removed; it bought an easier level |
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
