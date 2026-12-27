@@ -62,7 +62,9 @@ A bus swinging out of the lot at an angle may brush a neighbor that is still par
 
 `window.claude` and the `claude:search` tag are leftovers from when the game was a Claude artifact. They do nothing elsewhere and can go.
 
-## Ideas not done yet
+## Deferred ideas
+
+Not planned. Don't start on these or suggest them unless Xan brings them up.
 
 - Sharing scores between players
 - Fading riders who already have a ride, if the van marker's color confuses people
