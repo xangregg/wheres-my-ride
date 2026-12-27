@@ -1,0 +1,563 @@
+// Where's My Ride? game rules, level generator and solver. No drawing code here.
+// Works in the browser (global Rules) and in Node (require).
+{
+    const Z = Math.SQRT1_2;                            // direction a = 0..7, clockwise from right in 45 degree steps
+    const DX = [1, Z, 0, -Z, -1, -Z, 0, Z], DY = [0, Z, 1, Z, 0, -Z, -1, -Z];
+    const HW = .39;                                    // half the width of a vehicle, in cells
+    const GRAZE = .08;                                 // overlaps thinner than this do not block
+    const HL = len => len / 2 - .075;                  // half the length
+    const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
+    const GEN = 3;                                     // raise when generated levels change
+
+    function rng(seed) {                               // mulberry32
+        let a = seed >>> 0;
+        return () => {
+            a = (a + 0x6D2B79F5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    const pick = (r, a) => a[Math.floor(r() * a.length)];
+
+    function shuffled(r, a) {
+        a = a.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(r() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+// Vehicles are rectangles {x, y, len, a}: center in cells, length, direction.
+// Decks are raised platforms {x, y, w, h}. v.up is the deck a vehicle stands on (or -1);
+// v.under is the deck that hides it completely (or -1).
+    function corners(v, hl = HL(v.len), hw = HW) {
+        const c = DX[v.a], s = DY[v.a];
+        return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([p, q]) => [v.x + p * c - q * s, v.y + p * s + q * c]);
+    }
+
+    function overlap(v, w) {                           // separating axis test, with a little clearance
+        const d = (v.len + w.len) / 2 + 1;
+        if (Math.abs(v.x - w.x) > d || Math.abs(v.y - w.y) > d)
+            return false;
+        const P = corners(v, v.len / 2 - .02, .48);
+        const Q = corners(w, w.len / 2 - .02, .48);
+        for (const a of [v.a, (v.a + 2) % 8, w.a, (w.a + 2) % 8]) {
+            const p = P.map(([x, y]) => x * DX[a] + y * DY[a]);
+            const q = Q.map(([x, y]) => x * DX[a] + y * DY[a]);
+            if (Math.max(...p) <= Math.min(...q) || Math.max(...q) <= Math.min(...p))
+                return false;
+        }
+        return true;
+    }
+
+// Free distance from v's nose to w when v drives in direction a, or Infinity when w is not in the way.
+// Overlaps thinner than graze are ignored.
+    function gapTo(v, w, a = v.a, graze = 0) {
+        const c = DX[a], s = DY[a],
+            P = corners(w).map(([x, y]) => [(x - v.x) * c + (y - v.y) * s, (y - v.y) * c - (x - v.x) * s]);
+        let near = Infinity;
+        const hw = HW + .02 - (graze && graze + .02);
+        const see = u => {
+            if (u > 0 && u < near)
+                near = u;
+        };
+        P.forEach(([u, t], i) => {
+            if (Math.abs(t) <= hw) see(u);
+            const [u2, t2] = P[(i + 1) % 4];
+            for (const e of [-hw, hw])
+                if ((t - e) * (t2 - e) < 0)
+                    see(u + (u2 - u) * (e - t) / (t2 - t));
+        });
+        return near === Infinity ? near : Math.max(0, near - HL(v.len));
+    }
+
+// Distance from the nose until the whole vehicle is past the edge of the lot.
+    function toEdge(v, cols, rows) {
+        const c = DX[v.a], s = DY[v.a];
+        return Math.min(c > .1 ? (cols - v.x) / c : c < -.1 ? -v.x / c : 99, s > .1 ? (rows - v.y) / s : s < -.1 ? -v.y / s : 99) - HL(v.len);
+    }
+
+    const inside = (b, x, y, e = .02) => x >= b.x - e && y >= b.y - e && x <= b.x + b.w + e && y <= b.y + b.h + e;
+
+// A vehicle on a deck may only drive off where the deck meets the edge of the lot.
+    function dropsOff(v, a, d, cols, rows) {
+        const c = DX[a], s = DY[a], lot = {x: 0, y: 0, w: cols, h: rows};
+        for (const q of [-HW, HW]) for (let t = 0; ; t += .1) {
+            const x = v.x - q * s + t * c;
+            const y = v.y + q * c + t * s;
+            if (!inside(lot, x, y, 0))
+                break;
+            if (!inside(d, x, y))
+                return false;
+        }
+        return true;
+    }
+
+// blockers[i]: what has to go before i can, nearest first.
+    function link(level, graze = 0) {
+        const V = level.vehicles;
+        level.blockers = V.map(v => {
+            const a = [];
+            V.forEach((w, j) => {
+                if (w === v) return;
+                if (v.under >= 0 && w.up === v.under)
+                    a.push([-1, j]);
+                else if ((v.up >= 0) === (w.up >= 0)) {
+                    const g = gapTo(v, w, v.a, graze);
+                    if (g < Infinity)
+                        a.push([g, j]);
+                }
+            });
+            return a.sort((p, q) => p[0] - q[0]).map(p => p[1]);
+        });
+        return level;
+    }
+
+    const deckBusy = (level, s, d) => level.vehicles.some((v, i) => v.up === d && !s.out[i]);
+
+// Each loading space holds null (free), {v, n} (vehicle and passengers aboard) or 0 (closed).
+// s.aside is the group in the waiting area: {c: color, n: people left, from: first of them in the queue, base: where the group began}, or null.
+// s.temp is the index of the temporary space, or -1. It closes once a vehicle has left it.
+    function start(level) {
+        return {
+            out: level.vehicles.map(() => 0),
+            colors: level.colors.slice(),
+            bays: Array(level.bays).fill(null),
+            q: 0,
+            wasFull: false,
+            temp: -1,
+            aside: null
+        };
+    }
+
+    const copy = s => ({
+        out: s.out.slice(),
+        colors: s.colors.slice(),
+        bays: s.bays.map(b => b && {...b}),
+        q: s.q,
+        wasFull: s.wasFull,
+        temp: s.temp ?? -1,
+        aside: s.aside ? {...s.aside} : null
+    });
+    const blocker = (level, s, i) => {
+        for (const j of level.blockers[i])
+            if (!s.out[j])
+                return j;
+        return -1;
+    };
+    const freeList = (level, s) => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && blocker(level, s, i) < 0);
+
+// The space where someone of color c would board: the matching vehicle with the fewest seats left, or -1.
+    function rideFor(level, s, c) {
+        let best = -1;
+        let left = 99;
+        s.bays.forEach((b, k) => {
+            if (!b || s.colors[b.v] !== c)
+                return;
+            const l = SEATS[level.vehicles[b.v].len] - b.n;
+            if (l < left) {
+                left = l;
+                best = k;
+            }
+        });
+        return best;
+    }
+
+// People in the waiting area board first when their ride comes, then the line moves up as far as it can.
+    function board(level, s, log) {
+        for (; ;) {
+            let k = s.aside ? rideFor(level, s, s.aside.c) : -1, q;
+            const aside = k >= 0;
+            if (aside) {
+                q = s.aside.from++;
+                if (!--s.aside.n)
+                    s.aside = null;
+            }
+            else {
+                if (s.q >= level.queue.length || (k = rideFor(level, s, level.queue[s.q])) < 0)
+                    return;
+                q = s.q++;
+            }
+            const b = s.bays[k];
+            b.n++;
+            if (log)
+                log.push({t: 'board', bay: k, v: b.v, n: b.n, q, aside});
+            if (b.n === SEATS[level.vehicles[b.v].len]) {
+                const closes = k === s.temp;
+                s.bays[k] = closes ? 0 : null;
+                if (log)
+                    log.push({t: 'leave', bay: k, v: b.v, closes});
+            }
+        }
+    }
+
+// How many people of one color stand together at the front of the line.
+    function group(level, s) {
+        let n = 0;
+        while (s.q + n < level.queue.length && level.queue[s.q + n] === level.queue[s.q])
+            n++;
+        return n;
+    }
+
+// Send that group to the waiting area, so the line goes on without them.
+    function setAside(level, s, log) {
+        const n = group(level, s);
+        if (s.aside || !n)
+            return 0;
+        s.aside = {c: level.queue[s.q], n, from: s.q, base: s.q};
+        s.q += n;
+        if (log)
+            log.push({t: 'aside', n, from: s.aside.from});
+        board(level, s, log);
+        return n;
+    }
+
+// Move vehicle i to a loading space. Changes s; returns the space or -1.
+    function send(level, s, i, log, lift) {
+        let bay = s.bays.findIndex((b, k) => b === null && k !== s.temp);   // save the temporary space for last
+        if (bay < 0)
+            bay = s.bays.indexOf(null);
+        if (s.out[i] || bay < 0 || (!lift && blocker(level, s, i) >= 0))
+            return -1;
+        s.out[i] = 1;
+        s.bays[bay] = {v: i, n: 0};
+        if (!s.bays.includes(null))
+            s.wasFull = true;
+        board(level, s, log);
+        return bay;
+    }
+
+    const tempReady = s => !(s.temp >= 0) || s.bays[s.temp] === 0;      // can one be opened now?
+    function openTemp(s) {
+        if (s.temp >= 0)
+            s.bays[s.temp] = null;
+        else
+            s.temp = s.bays.push(null) - 1;
+    }
+
+    const won = (level, s) => s.q === level.queue.length && !s.aside;
+    const stuck = (level, s) => !won(level, s) && !s.bays.includes(null);
+
+// Depth-first search. Returns {moves} , {moves:null} when proved lost, or {unknown:true} at the limit.
+    function solve(level, s0, limit = 20000) {
+        const seen = new Set();
+        let nodes = 0, over = false;
+        const go = s => {
+            if (won(level, s))
+                return [];
+            if (stuck(level, s))
+                return null;
+            const key = s.out.join('') + s.bays.map((b, k) => (k === s.temp ? '*' : '') + (b ? b.v + ':' + b.n : b)).sort().join() + (s.aside ? s.q + '/' + s.aside.n : '');
+            if (seen.has(key))
+                return null;
+            seen.add(key);
+            if (++nodes > limit) {
+                over = true;
+                return null;
+            }
+            const soon = {};
+            for (let k = level.queue.length - 1; k >= s.q; k--)
+                soon[level.queue[k]] = k;
+            if (s.aside)
+                soon[s.aside.c] = s.q;
+            const held = new Set(s.bays.filter(Boolean).map(b => s.colors[b.v]));
+            const cost = i => soon[s.colors[i]] + (held.has(s.colors[i]) ? 30 : 0);
+            for (const i of freeList(level, s).sort((a, b) => cost(a) - cost(b))) {
+                const n = copy(s);
+                send(level, n, i);
+                const m = go(n);
+                if (m)
+                    return [i, ...m];
+                if (over)
+                    return null;
+            }
+            return null;
+        };
+        const moves = go(s0);
+        return moves ? {moves, nodes} : over ? {unknown: true, nodes} : {moves: null, nodes};
+    }
+
+// How often a casual player loses: usually sends the front person's color, sometimes anything.
+    function lossRate(level, r, runs = 40) {
+        let lost = 0;
+        for (let k = 0; k < runs; k++) {
+            const s = start(level);
+            while (!won(level, s) && !stuck(level, s)) {
+                const f = freeList(level, s);
+                const m = f.filter(i => s.colors[i] === level.queue[s.q]);
+                send(level, s, pick(r, m.length && r() < .85 ? m : f));
+            }
+            if (!won(level, s)) lost++;
+        }
+        return lost / runs;
+    }
+
+    function settings(n) {
+        return {
+            cols: Math.min(14, 9 + Math.floor((n - 1) / 2)),
+            rows: Math.min(8, 5 + Math.floor(n / 3)),
+            colors: Math.min(7, 3 + Math.floor(n / 3)),
+            fill: Math.min(.9, .55 + n * .04),
+            diag: n < 2 ? 0 : Math.min(.45, .2 + n * .03),
+            decks: n < 4 || n % 3 === 0 ? 0 : n >= 10 && n % 2 === 0 ? 2 : 1,
+            bays: 4,
+            open: n < 3 ? 2 : n < 7 ? 3 : 4,
+            target: Math.min(.92, .05 + n * .07)
+        };
+    }
+
+// Fill a box with vehicles. Of several places that fit, take the one that sits snugly against its neighbors.
+    function pack(r, box, fill, diag, ok) {
+        const vs = [], ou = r(), ov = r();
+        let area = 0;
+        const probe = (x, y) => !inside(box, x, y, 0) || vs.some(w => {
+            const p = x - w.x;
+            const q = y - w.y;
+            return Math.abs(p * DX[w.a] + q * DY[w.a]) < w.len / 2 && Math.abs(q * DX[w.a] - p * DY[w.a]) < .5;
+        });
+        for (let miss = 0; miss < 6 && area < fill * box.w * box.h;) {
+            const tilt = r() < diag;
+            let best = null;
+            let top = -1;
+            for (let t = 0, fits = 0; t < 90 && fits < 14; t++) {
+                const len = pick(r, area < box.w * box.h * .25 ? [3, 3, 2.5, 2] : [2, 2, 2.5, 2.5, 3]);
+                const v = {len, a: tilt ? pick(r, [1, 3]) : r() < .55 ? 0 : 2};
+                if (tilt) {                                  // a grid turned by 45 degrees, so tilted ones sit flush together
+                    const u = (Math.floor(r() * 120) - 60 + ou) / 4, w = Math.floor(r() * 32) - 16 + ov;
+                    v.x = box.x + box.w / 2 + u * DX[v.a] - w * DY[v.a];
+                    v.y = box.y + box.h / 2 + u * DY[v.a] + w * DX[v.a];
+                }
+                else {
+                    const h = v.a === 0, a = h ? len : 1, b = h ? 1 : len;
+                    if (a > box.w || b > box.h)
+                        continue;
+                    const slot = (room, half) => half ? Math.floor(r() * (room * 2 + 1)) / 2 : Math.floor(r() * (room + 1));   // half-cell steps lengthwise
+                    v.x = box.x + slot(box.w - a, h) + a / 2;
+                    v.y = box.y + slot(box.h - b, !h) + b / 2;
+                }
+                if (!corners(v, len / 2 - .02, .48).every(([x, y]) => inside(box, x, y, .06)) || vs.some(w => overlap(v, w)) || (ok && !ok(v)))
+                    continue;
+                fits++;
+                let snug = 0;
+                for (const [x, y] of corners(v, len / 2 + .25, .3).concat(corners(v, len / 2 - .4, .75), corners(v, .1, .75)))
+                    if (probe(x, y))
+                        snug++;
+                if (snug + len * .7 > top) {
+                    top = snug + len * .7;
+                    best = v;
+                }
+            }
+            if (best) {
+                vs.push(best);
+                area += best.len;
+            }
+            else miss++;
+        }
+        return vs;
+    }
+
+    function layout(r, o) {
+        const {cols, rows} = o, decks = [], sides = shuffled(r, [0, 1]);
+        for (let k = 0; k < o.decks; k++) {              // decks sit in corners or run down one side
+            const h = r() < .35 && o.decks < 2 ? rows : Math.min(rows, 3 + Math.floor(r() * 2));
+            const w = h === rows ? 4 : 4 + Math.floor(r() * 2);
+            decks.push({x: sides[k] ? cols - w : 0, y: r() < .5 ? 0 : rows - h, w, h});
+        }
+        const lot = {x: 0, y: 0, w: cols, h: rows};
+        // On the ground, a vehicle is either fully hidden by a deck or shows a good piece of itself.
+        const vs = pack(r, lot, o.fill, o.diag, v => decks.every(d => {
+            let out = 0;
+            for (let k = 0; k <= 20; k++) {
+                const t = (k / 10 - 1) * HL(v.len);
+                if (!inside(d, v.x + t * DX[v.a], v.y + t * DY[v.a], 0))
+                    out++;
+            }
+            const hid = corners(v).every(([x, y]) => inside(d, x, y, .06)), share = out / 21 * v.len;
+            v.under = hid ? decks.indexOf(d) : v.under >= 0 ? v.under : -1;
+            return hid || out === 21 || share > .9;
+        }));
+        for (const v of vs) {
+            v.up = -1;
+            v.under = decks.findIndex(d => corners(v).every(([x, y]) => inside(d, x, y, .06)));
+        }
+        decks.forEach((d, k) => {
+            for (const v of pack(r, d, .72, o.diag, v => [v.a, v.a + 4].some(a => dropsOff(v, a, d, cols, rows))))
+                vs.push({...v,
+                up: k,
+                under: -1
+            });
+        });
+        // Peel from the outside in. Each vehicle gets a direction that is clear once the earlier ones are gone.
+        const ways = vs.map(v => [v.a, v.a + 4].filter(a => v.up < 0 || dropsOff(v, a, decks[v.up], cols, rows)).map(a => ({
+            a, len: toEdge({...v, a}, cols, rows),
+            by: vs.map((w, j) => j).filter(j => vs[j] !== v && (v.under >= 0 && vs[j].up === v.under || (v.up >= 0) === (vs[j].up >= 0) && gapTo(v, vs[j], a) < Infinity))
+        })));
+        const here = new Set(vs.keys()), kept = [];
+        while (here.size) {
+            const options = [];
+            for (const i of here)
+                for (const w of ways[i])
+                    if (!w.by.some(j => here.has(j)))
+                        options.push([i, w]);
+            if (!options.length) {                         // a knot: undo it by dropping as few vehicles as possible
+                let few = null;
+                for (const i of here)
+                    for (const w of ways[i]) {
+                        const b = w.by.filter(j => here.has(j));
+                        if (!few || b.length < few.length)
+                            few = b;
+                    }
+                few.forEach(j => here.delete(j));
+                continue;
+            }
+            const a = pick(r, options);
+            const b = pick(r, options), [i, w] = a[1].len > b[1].len ? a : b;      // favor long lanes
+            here.delete(i);
+            kept.push({...vs[i], a: w.a});
+        }
+        return {
+            vehicles: shuffled(r, kept),
+            decks: decks.filter((_, k) => kept.filter(v => v.up === k).length > 2 && kept.filter(v => v.under === k).length > 1).length === decks.length ? decks : null
+        };
+    }
+
+// Play a level backwards from an answer: choose an exit order, then write the line that suits it.
+    function attempt(r, o) {
+        const plan0 = layout(r, o);
+        if (!plan0.decks) return null;                   // a deck with nothing on it or nothing under it
+        const level = link({cols: o.cols, rows: o.rows, ...plan0, bays: o.bays});
+        const n = level.vehicles.length;
+        level.colors = shuffled(r, Array.from({length: n}, (_, i) => i % o.colors));
+        const out = Array(n).fill(0);
+        const open = [];
+        const queue = [];
+        const plan = [];
+        for (; ;) {
+            while (open.length < o.open) {
+                const f = freeList(level, {out}).filter(i => !open.some(b => level.colors[b.v] === level.colors[i]));
+                if (!f.length)
+                    break;
+                const i = pick(r, f);
+                out[i] = 1;
+                plan.push(i);
+                open.push({v: i, left: SEATS[level.vehicles[i].len]});
+            }
+            if (!open.length)
+                break;
+            const b = pick(r, open);
+            const k = Math.min(b.left, 2 + Math.floor(r() * 5));
+            for (let j = 0; j < k; j++)
+                queue.push(level.colors[b.v]);
+            b.left -= k;
+            if (!b.left)
+                open.splice(open.indexOf(b), 1);
+        }
+        if (plan.length < n)
+            return null;
+        level.queue = queue;
+        level.plan = plan;
+        const s = start(level);
+        for (const i of plan) if (send(level, s, i) < 0)
+            return null;   // replay the answer under the real rules
+        return won(level, s) ? level : null;
+    }
+
+// Every game has a name, and the name decides its levels. "First game" is seed 0, the original set.
+    function seedOf(name) {
+        const t = String(name).trim().toLowerCase().replace(/\s+/g, ' ');
+        if (t === 'first game')
+            return 0;
+        let h = 2166136261;
+        for (let i = 0; i < t.length; i++)
+            h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+        return h >>> 0;
+    }
+
+    function makeLevel(n, seed = 0, bays = 4) {
+        const r = rng((n * 7919 + 17) ^ seed), o = settings(n);
+        let best = null;
+        let gap = 9;
+        for (let k = 0, good = 0; k < 200 && good < 16; k++) {
+            const l = attempt(r, o);
+            if (!l)
+                continue;
+            good++;
+            l.loss = lossRate(l, r);
+            const full = l.vehicles.reduce((a, v) => a + (v.up < 0 ? v.len : 0), 0) / (o.cols * o.rows);
+            const off = Math.abs(l.loss - o.target) + 2 * Math.max(0, .74 - full);   // right difficulty, and a crowded lot
+            if (off < gap) {
+                gap = off;
+                best = l;
+            }
+        }
+        best.n = n;
+        best.bays = bays;                    // built to be winnable with 4, so more spaces only make it easier
+        // Levels are built with strict blocking, then played with near misses forgiven. That only removes
+        // blockers, so the answer found above still works.
+        return link(best, GRAZE);
+    }
+
+// Swap colors among parked vehicles of equal size, so seats per color still match the line.
+// Only returns a shuffle the solver can win from.
+    function recolor(level, s, r) {
+        const groups = LENS.map(len => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && level.vehicles[i].len === len)).filter(g => g.length > 1);
+        if (!groups.length)
+            return null;
+        for (let k = 0; k < 80; k++) {
+            const t = copy(s);
+            if (k < 25) for (const ids of groups) {                      // first try mixing everything
+                const c = shuffled(r, ids.map(i => s.colors[i]));
+                ids.forEach((i, j) => {
+                    t.colors[i] = c[j];
+                });
+            } else for (let j = k < 45 ? 6 : k < 65 ? 3 : 1; j > 0; j--) {  // then fewer and fewer swaps
+                const g = pick(r, groups), a = pick(r, g), b = pick(r, g);
+                [t.colors[a], t.colors[b]] = [t.colors[b], t.colors[a]];
+            }
+            if (t.colors.every((c, i) => c === s.colors[i]))
+                continue;
+            if (solve(level, t, 1500).moves)
+                return t;
+        }
+        return null;
+    }
+
+    const Rules = {
+        GEN,
+        DX,
+        DY,
+        HL,
+        HW,
+        GRAZE,
+        SEATS,
+        rng,
+        seedOf,
+        corners,
+        overlap,
+        gapTo,
+        toEdge,
+        deckBusy,
+        makeLevel,
+        start,
+        copy,
+        blocker,
+        freeList,
+        send,
+        board,
+        group,
+        setAside,
+        tempReady,
+        openTemp,
+        won,
+        stuck,
+        solve,
+        recolor
+    };
+    if (typeof module === 'object')
+        module.exports = Rules;
+    else
+        globalThis.Rules = Rules;
+}

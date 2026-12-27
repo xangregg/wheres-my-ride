@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Where’s My Ride?</title>
+<meta name="claude:search" content="A color-matching parking puzzle game. The player clicks cars, vans and buses to drive them out of a crowded lot into a few loading spaces, where waiting passengers walk to the vehicle of their own color. Vehicles sit at angles, and raised parking decks hide others below. Each named game has its own levels, and finished games go on a local high score board. Three difficulties differ in loading spaces and starting coins. Levels pay coins that buy pop-up spaces, a waiting area, color swaps and shuffles, airlifts and hints. A bright top-down toy town with lawns and trees, similar to bus jam and parking jam games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--lawn:light-dark(#8ccb6b,#1c3b2b);--lawn2:light-dark(#79b95a,#24493580);--tree:light-dark(#4f9a4a,#2f6a45);--tree2:light-dark(#6fb75c,#3f8457);
+--card:light-dark(#fff,#14241c);--ink:light-dark(#1d2b22,#eef6ee);--soft:light-dark(#4b5c50,#b3c6b8);--line:light-dark(#dfe8dc,#2c4436);
+--road:light-dark(#5b5f6b,#30343d);--lot:light-dark(#767b88,#434854);--walk:light-dark(#ece7dd,#5d5f66);--deck:light-dark(#b9bcc6,#6d7280);--deck2:light-dark(#8f94a1,#4b505c);--mark:light-dark(#ffffff,#c9ccd4);--go:light-dark(#d8351f,#ff6a4f);--goink:light-dark(#fff,#220803)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--lawn);color:var(--ink);font:500 16px/1.4 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;max-width:1500px;min-height:100%;margin:auto;padding:14px 16px;align-items:start;align-content:start}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:900;color:light-dark(#163019,#eef6ee)}
+.pill{display:flex;align-items:center;background:var(--card);border-radius:12px;font-weight:700}
+#lv{min-width:96px;min-height:44px;padding:0 14px;justify-content:center}
+#purse{padding:0 14px;min-height:44px;gap:8px;font-size:20px;font-weight:900}
+.coin{width:20px;height:20px;border-radius:50%;background:#ffc62e;border:3px solid #d99400;flex:none;display:inline-block}
+#scores{margin-left:auto;background:var(--card);border-radius:12px;padding:0 16px;font-weight:700}#gname{flex:1 1 130px;font-size:15px;line-height:1.25;font-weight:700;color:light-dark(#163019,#eef6ee)}
+#coins{min-width:4.1ch;text-align:right;font-variant-numeric:tabular-nums}
+#stage{position:relative}
+#scene{display:block;width:100%;max-height:calc(100vh - 88px);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#say{position:absolute;left:12px;bottom:12px;max-width:min(400px,calc(100% - 24px));display:grid;gap:6px;justify-items:start;pointer-events:none}
+#say p{margin:0;padding:7px 15px;border-radius:19px;font-size:15px;background:light-dark(#fff,#dfe6e0);color:#1d2b22;font-weight:700;line-height:1.3;box-shadow:0 2px 10px #0004;animation:up .25s ease-out;transition:opacity .4s}#say .bye{opacity:0}
+#say [data-kind=win]{background:#ffc62e;color:#2b2000}#say [data-kind=ask]{background:#1f5fbf;color:#fff}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+aside{display:grid;gap:8px}
+aside button{display:grid;grid-template-columns:34px 1fr auto;gap:0 10px;align-items:center;text-align:left;background:var(--card);border-radius:12px;padding:6px 12px;width:100%;min-height:58px;align-content:center}
+aside button b{font-weight:900}aside button[hidden],.price[hidden]{display:none}aside button small{grid-column:2/-1;font-size:13px;line-height:1.25;color:var(--soft)}
+aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#swap[aria-pressed=true],#peek[aria-pressed=true]{outline:4px solid #ffc62e}
+.price{display:flex;flex:none;gap:5px;align-items:center;font-weight:900}.price .coin{width:14px;height:14px;border-width:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row button{display:block;min-height:44px;text-align:center;font-weight:700;padding:8px}
+details{background:var(--card);border-radius:12px;padding:0 12px}summary{cursor:pointer;font-weight:700;line-height:44px}
+#ach{list-style:none;margin:0;padding:0 0 10px;font-size:14px;display:grid;gap:8px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+#ach span{color:var(--soft);font-size:13px;grid-column:1}#ach .got b:first-child::after{content:" ✓"}
+#over{position:absolute;inset:0;display:grid;place-items:center;background:#0b1a1066;border-radius:18px;padding:12px}#over[hidden]{display:none}
+#box{background:var(--card);border-radius:18px;padding:22px 24px;width:min(340px,100%);text-align:center;max-height:100%;overflow:auto}
+#box h2{margin:0 0 10px;font-size:28px;line-height:1.05;font-weight:900}#box p{margin:4px 0;display:flex;justify-content:space-between;gap:12px;text-align:left}
+#box p.t{border-top:2px solid var(--line);padding-top:8px;margin-top:8px;font-weight:900}
+#box.wide{width:min(540px,100%)}#box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#box th{font-size:14px;color:var(--soft);font-weight:700}
+#box td,#box th{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line)}#box td:nth-child(2),#box th:nth-child(2){text-align:left}#box td small{display:block;font-size:13px;color:var(--soft)}#box td:nth-child(4){font-weight:900}#box .mine td{background:#ffc62e55}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--line);border-radius:12px;padding:4px;margin:0 0 10px}.seg button{border-radius:9px;font-weight:700;min-height:40px}.seg button[aria-pressed=true],.pick input:checked+span{background:var(--card);box-shadow:0 1px 3px #0003}
+.pick label{position:relative;cursor:pointer;text-align:center}.pick input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.pick span{display:block;border-radius:9px;padding:6px 2px}.pick input:focus-visible+span{outline:3px solid var(--ink)}.pick small{display:block}
+tr:has(.again){cursor:pointer}@media(hover:hover){tr:has(.again):hover td{background:var(--line)}}#box .again{display:block;padding:0;min-height:0;font-size:13px;text-align:left;color:var(--soft);text-decoration:underline;text-underline-offset:2px}.set{animation:set 1s}@keyframes set{0%,40%{background:#ffc62e88}}
+#nf{display:grid;gap:6px;text-align:left;margin-top:16px}#nf label{font-weight:900}#nf small{font-size:13px;color:var(--soft)}#nf #nn{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:4px 12px}
+.big{background:var(--go);color:var(--goink);font-weight:900;border-radius:12px;padding:8px 20px;margin-top:12px;width:100%}
+.alt{border:2px solid var(--line);font-weight:700;border-radius:12px;padding:6px 20px;margin-top:8px;width:100%}
+.veh{cursor:pointer;outline:none}.veh:focus-visible .body{stroke:#fff;stroke-width:4}.parked{cursor:default}
+#lane,#lane2,#edge,#edge2,#walk,#line,#area,#aside{pointer-events:none}
+.chev{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;animation:ch .9s infinite}@keyframes ch{0%,70%,100%{opacity:.35}25%{opacity:1}}
+.hit,.hit0{fill:none;stroke-linecap:round;stroke:#1c222c;stroke-width:9}.hit{stroke:#fff;stroke-width:5;animation:bk .8s infinite alternate ease-in-out}@keyframes bk{to{stroke:#ffc62e}}
+.halo{fill:none;stroke:var(--ink);stroke-width:2.6;opacity:0;transition:opacity .15s}.next .halo{opacity:.85}.next{opacity:1!important}.deck.blk .slab{stroke:#fff;stroke-width:4}
+.haz{fill:#ff9d1f;stroke:#7a3d00;stroke-width:1;opacity:0}.queued .haz{animation:qu .8s infinite}@keyframes qu{0%,55%{opacity:1}56%,100%{opacity:0}}
+.seats{opacity:0;transition:opacity .25s}.seats circle{fill:#0000003d}.seats .on{fill:var(--on)}.loading .seats{opacity:1}.arrow{transition:opacity .25s}.loading .arrow{opacity:0}
+#cones{opacity:0;transition:opacity .4s}#cones.on{opacity:1}.deck{transition:opacity .6s,transform .6s}.deck.gone{opacity:0;transform:translateY(-26px)}.peek .deck{opacity:.22}.peek #upper .veh:not(.parked){opacity:.4}.peek .deck.gone{opacity:0}
+.flash .body,.flash .slab{animation:fl .5s}@keyframes fl{30%{stroke:#fff;stroke-width:6}}
+.hint .body{animation:hi .7s infinite alternate}@keyframes hi{to{stroke:#fff;stroke-width:7}}
+.can .body{stroke:#fff;stroke-width:2.5;stroke-dasharray:5 4}.picked .body{stroke:#fff;stroke-width:5}
+#pad *{transition:fill .12s,stroke .12s}.man{transition:transform .13s linear,opacity .13s linear}
+svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}#scene{max-height:none}#over{position:fixed;z-index:5;border-radius:0}aside{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:26px}#lv,#gname{order:1}.row,details{grid-column:1/-1}}
+@media(max-width:520px){#say p{font-size:13px;padding:5px 12px}aside>button{min-height:98px}}
+@media(max-width:420px){aside button{grid-template-columns:26px 1fr auto;padding:8px}aside button svg{width:26px}h1{width:100%}}
+</style></head>
+<body><div id="app">
+<header><h1>Where’s My Ride?</h1>
+<div class="pill" id="lv">Level 1</div>
+<span id="gname"></span><button id="scores">High scores</button><div class="pill" id="purse"><span class="coin"></span><span id="coins" aria-label="Coins">0</span></div></header>
+<main id="stage"><svg id="scene" role="group" aria-label="Parking lot"></svg><div id="say" role="log" aria-live="polite" aria-label="Messages"></div><div id="over" hidden><div id="box" role="dialog" aria-labelledby="bt"></div></div></main>
+<aside>
+<button id="restart"><svg viewBox="0 0 34 34"><path d="M7.6 21.4A10 10 0 1 0 9.3 11.6M7 5.5V13.5H15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Restart level</b><span class="price"><i class="coin"></i>5</span><small>Start this level over</small></button>
+<button id="temp"><svg viewBox="0 0 34 34"><path d="M14 4h6l7 23H7z" fill="#ff8a1f"/><path d="M12 11h10l2 6H10z" fill="#fff"/><path d="M4 28h26" stroke="#d9601a" stroke-width="5" stroke-linecap="round"/></svg><b>Pop-up space</b><span class="price"><i class="coin"></i>40</span><small id="tempn">Closes after one use</small></button>
+<button id="hold"><svg viewBox="0 0 34 34"><rect x="13" y="4" width="19" height="26" rx="4" fill="#ffc62e55" stroke="#d99400" stroke-width="2" stroke-dasharray="4 3"/><circle cx="22.5" cy="11.5" r="4.5" fill="#2b7de0"/><circle cx="22.5" cy="22.5" r="4.5" fill="#2b7de0"/><path d="M1 17h8m-3.5-3.5L9 17l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Waiting area</b><span class="price"><i class="coin"></i>40</span><small id="holdn">Set the front group aside</small></button>
+<button id="swap" aria-pressed="false"><svg viewBox="0 0 34 34"><rect x="2" y="5" width="10" height="24" rx="3" fill="#2fa35a"/><rect x="22" y="5" width="10" height="24" rx="3" fill="#8a4fd0"/><path d="M13.5 13h7m-2.5-3 3 3-3 3M20.5 21h-7m2.5-3-3 3 3 3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><b>Color swap</b><span class="price"><i class="coin"></i>50</span><small>Two of the same size</small></button>
+<button id="shuffle"><svg viewBox="0 0 34 34"><rect x="2" y="4" width="17" height="11" rx="3" fill="#e8402a"/><rect x="15" y="19" width="17" height="11" rx="3" fill="#2b7de0"/><path d="M23 8c5 0 6 3 6 7m-3-3 3 4 3-4M11 27c-5 0-6-3-6-7m-3 3 3-4 3 4" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Color shuffle</b><span class="price"><i class="coin"></i>80</span><small>Repaint the lot</small></button>
+<button id="lift" aria-pressed="false"><svg viewBox="0 0 34 34"><path d="M3 7h28M17 7v5" stroke="currentColor" stroke-width="3"/><path d="M7 18c0-4 4-6 10-6 7 0 9 3 9 7s-3 5-9 5-10-2-10-6z" fill="#f28c1c"/><path d="M26 17h6M17 24v7" stroke="currentColor" stroke-width="2.5"/></svg><b>Airlift</b><span class="price"><i class="coin"></i>60</span><small>Lift out a blocked vehicle</small></button>
+<button id="hint"><svg viewBox="0 0 34 34"><path d="M17 3a10 10 0 0 0-6 18v4h12v-4a10 10 0 0 0-6-18z" fill="#ffc62e"/><path d="M12 28h10M14 31.5h6" stroke="currentColor" stroke-width="2.5"/></svg><b>Hint</b><span class="price"><i class="coin"></i>10</span><small>Show a winning move</small></button>
+<button id="peek" hidden><svg viewBox="0 0 34 34"><path d="M2 17q15-19 30 0-15 19-30 0z" fill="#fff" stroke="currentColor" stroke-width="2.5"/><circle cx="17" cy="17" r="6" fill="#2b7de0"/><circle cx="17" cy="17" r="2.5" fill="#1d2b22"/></svg><b>Peek</b><span class="price" id="peekp"><i class="coin"></i>20</span><small id="peekn"></small></button>
+<div class="row"><button id="sound" aria-pressed="false">Sound off</button><button id="fast" aria-pressed="false">Speed 1×</button></div>
+<details><summary>Achievements <span id="achn"></span></summary><ul id="ach"></ul></details>
+</aside></div>
+<script src="rules.js"></script><script src="ui.js"></script></body></html>

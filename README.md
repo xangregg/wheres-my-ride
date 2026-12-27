@@ -1,0 +1,39 @@
+# Where's My Ride?
+
+A color-matching parking puzzle. You're the dispatcher: send cars, vans and buses out of a crowded lot to the curb, where each picks up riders of its own color. Run out of loading spaces and you're gridlocked.
+
+Plain HTML, CSS and JavaScript. There is no build step, and nothing to install to play or to run the main tests.
+
+## Run it
+
+Open `index.html` in a browser, or serve the folder:
+
+    python3 -m http.server
+
+Run the tests (Node 20 or later):
+
+    npm test
+
+Check the traffic in Chrome, about two minutes (run `npm install` once first):
+
+    npm run test:browser
+
+## Files
+
+| File | What's in it |
+|---|---|
+| `index.html` | The page, its styles and the control panel |
+| `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
+| `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores and saving |
+| `test/` | Tests for `rules.js` |
+| `browser/` | A traffic test that plays levels in Chrome |
+| `CLAUDE.md` | Design decisions and working notes, for Claude Code and anyone else picking this up |
+
+## Things to know before changing it
+
+- **Levels come from the venue name and level number.** Any change to the generator in `rules.js` changes the levels for every venue. When you make one, raise `GEN`, so that a saved game in the middle of a level restarts that level instead of loading into the wrong lot.
+- **Levels are built backwards from an answer**, so each one can be won with 4 spaces and no power-ups. `level.plan` holds that answer, and the tests replay it.
+- **The rules run ahead of the animation.** A click updates the game state at once, and `ui.js` then plays back a log of what happened.
+- **Prices, difficulties and achievements** are the constants at the top of `ui.js`. The prices shown on the buttons are also written in `index.html`.
+- **Saved games and scores** are in the browser's local storage, under `loading-zone-1` and `loading-zone-scores` (the game's first name). Renaming the keys would lose them.
+

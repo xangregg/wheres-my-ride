@@ -1,0 +1,69 @@
+# Where's My Ride?
+
+A color-matching parking puzzle game for the browser, made to share with friends and played mostly on a Mac. Xan (the owner) sets the direction. `README.md` has the file layout, and how to run it. This file has the reasons behind the design and the parts of the code that are easy to break.
+
+## Working on it
+
+- Plain HTML, CSS and JavaScript as classic scripts. No framework, bundler or TypeScript. The game must still open straight from `index.html`.
+- Keep `rules.js` free of drawing and DOM code, so that Node can test it.
+- `npm test` (seconds): run after any change to `rules.js`.
+- `npm run test:browser` (about two minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
+- Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone width, and in light and dark mode.
+- To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
+
+## Taste
+
+- Less is more. When something looks busy, remove it instead of restyling it.
+- Bird's-eye view: things on the ground look painted on, not standing up.
+- No ads, no timers, no nagging. The game should fill the window, though it should still work on phone screens.
+- Text in the game is short and plain. The player is "the dispatcher" ("starter" is the real job title, but too obscure).
+
+## Decisions, and what was tried first
+
+| Now | Before, and why it changed |
+|---|---|
+| Color alone identifies vehicles and riders | A symbol for each color was distracting, and basic symbols carry their own meanings |
+| Sizes 1x2, 1x2.5 and 1x3 with 4, 6 and 8 seats | 1x2, 1x3 and 1x4 packed less interestingly and needed bigger bays |
+| Angled bays at full vehicle size | Vehicles used to shrink to fit; parallel bays would be wider than the lot |
+| Decks hide what is under them | Hidden information, like stacked tiles in Shanghai. It takes away certainty on purpose; power-ups are the answer to it |
+| No undo, and a restart costs 5 coins with no refund | Undo removed the tension, and refunds let you use hints and then restart for free |
+| No bonuses for skipping power-ups or restarts | You already pay for both |
+| Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
+| Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
+| Levels only move forward | Replaying a finished level had no purpose |
+| Pop-up space (one use) | A permanent extra space was removed; it bought an easier level |
+| Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
+| The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
+| Messages are pills in the bottom-left corner | A line below the board took space and was easy to miss. There is no message for an ordinary blocked vehicle: the bump and flash say it |
+| Venue names decide the levels | Friends can compare by playing the same venue |
+
+Color shuffle always leaves a winnable position. Airlift, color swap and waiting area do not promise that.
+
+## How it works
+
+**State.** `level` never changes during play. `s` is the state of play: `out` (sent vehicles), `colors`, `bays`, `q` (next rider), `temp` and `aside`. A bay is `null` when free, `{v, n}` when occupied, and `0` when a pop-up space has closed. Use `=== null` to test for a free bay.
+
+**Rules first, animation second.** A click calls `R.send`, which settles everything at once and returns a log. `ui.js` plays the log back: `s.q` is the rules' place in line and `seen` is the place on screen. Clicks are judged by `s`, so a player can click far ahead of the animation. Don't make input wait for animation.
+
+**Redrawing.** `render()` draws from `s` and raises `epoch`, which stops every running animation: a `tween` from an older epoch never resolves. Any code after an `await` must allow for that.
+
+**Traffic.** Each trip is a known function of time, so a vehicle starts only when its whole trip is clear of every trip under way. If it can't go all the way, it holds on a side road, but only where it blocks no vehicle sent before it. These rules prevent deadlock:
+- A vehicle only ever waits for vehicles sent earlier (`n`), never later ones.
+- A trip that ends in a hold is marked `stops`, and still counts as an obstacle when it ends.
+- Holding places are never on the avenue, which departing vehicles need.
+
+A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 11 px for a frame or two, and one turning into a bay may brush its neighbor by about 4 px. Both are accepted, and the browser test allows for them.
+
+**Blocking.** Overlaps thinner than `GRAZE` don't block. It was set by looking at real cases: much higher, and vehicles that clearly stick into a row stop blocking; much lower, and hairline contacts block. The hover beam is drawn at the width that has to be clear, so keep the two in step.
+
+**Levels.** `makeLevel` builds up to 16 candidates and keeps the one closest to the target difficulty and most crowded. Difficulty is how often a careless simulated player loses. Raise `GEN` when generated levels change.
+
+**Saves.** `boot` still converts saves from early versions. New fields need a default for saves that lack them.
+
+`window.claude` and the `claude:search` tag are leftovers from when the game was a Claude artifact. They do nothing elsewhere and can go.
+
+## Ideas not done yet
+
+- Sharing scores between players
+- Fading riders who already have a ride, if the van marker's color confuses people
+- Extra vehicles that no one needs (the reason the message says "Line cleared!", not "Lot cleared!")
