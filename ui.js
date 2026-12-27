@@ -10,9 +10,9 @@
             ['Casino', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {temp: 40, hold: 40, swap: 50, shuffle: 80, lift: 60, hint: 10, peek: 20, restart: 5};
+    const PRICE = {temp: 40, hold: 40, swap: 50, shuffle: 80, lift: 60, peek: 20, restart: 5};
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
-    const UNLOCK = {hint: 1, temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5};
+    const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5};
     const COLORS = [
         ['red', '#e8402a', '#fff'], ['blue', '#2b7de0', '#fff'], ['yellow', '#ffcf33', '#3a2c00'], ['green', '#2fa35a', '#fff'],
         ['purple', '#8a4fd0', '#fff'], ['pink', '#ff9ec4', '#4d0f2a'], ['white', '#f4f4f1', '#222']
@@ -61,7 +61,6 @@
     let bayFree;
     let seen;
     let vis;
-    let hinted = -1;
     let shuffling = false;
     let pick = '';
     let first = -1;                    // choosing vehicles for 'lift' or 'swap'; first: the one already picked for a swap
@@ -346,7 +345,6 @@
         pumping = false;
         seen = s.q;
         vis = 0;
-        hinted = -1;
         layLine();
         const w = W(), h = H(), lx = LX(), pw = pitch() / 2, lw = level.cols * C, lh = level.rows * C;
         svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -396,7 +394,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         g.classList.add('parked');
         if (seats)
             g.classList.add('loading');
-        g.classList.remove('hint', 'blk');
+        g.classList.remove('blk');
         g.removeAttribute('tabindex');
         g.removeAttribute('role');
     }
@@ -817,12 +815,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         g.classList.add('flash');
     }
 
-    function clearHint() {
-        if (hinted >= 0)
-            car(hinted)?.classList.remove('hint');
-        hinted = -1;
-    }
-
     function tap(i) {
         if (s.out[i] || shuffling || !$('over').hidden)
             return;
@@ -849,7 +841,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         }
         const lift = pick === 'lift';
-        clearHint();
         moved = true;
         if (lift) {
             pay(PRICE.lift);
@@ -925,7 +916,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return say(`Now pick another ${kind} to trade colors with.`, 'ask');
         }
         const a = first, was = [s.colors[a], s.colors[i]];
-        clearHint();
         pay(PRICE.swap);
         [s.colors[a], s.colors[i]] = [was[1], was[0]];
         setPick('');
@@ -990,7 +980,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         if (!holdHelps())
             return say('The next group has no ride here either, so that wouldn’t help.');
-        clearHint();
         setPick('');
         hide();
         pay(PRICE.hold);
@@ -1074,25 +1063,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         });
     }
 
-    function hint() {
-        if (!afford('hint'))
-            return;
-        const r = R.solve(level, s, 30000);
-        if (r.unknown)
-            return say('Couldn’t find an answer in time, so you weren’t charged.');
-        if (!r.moves)
-            return say('No way to win from here without a power-up or a restart. No charge.');
-        if (!r.moves.length)
-            return;
-        clearHint();
-        pay(PRICE.hint);
-        hinted = r.moves[0];
-        car(hinted).classList.add('hint');
-        say('Send the flashing one.');
-        hud();
-        store();
-    }
-
     const NIGHT = {
         bus: 'Charter night: nothing but buses.',
         slant: 'Slant night: everyone parked at an angle.',
@@ -1126,7 +1096,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             $(k).hidden = !unlocked(k);
         $('temp').disabled = !ready || poor('temp');
         $('shuffle').disabled = poor('shuffle');
-        $('hint').disabled = poor('hint');
         $('hold').disabled = poor('hold') || !!s.aside || !R.group(level, s);
         $('holdn').textContent = s.aside ? 'In use' : 'Set the front group aside';
         $('lift').disabled = poor('lift') && pick !== 'lift';
@@ -1487,7 +1456,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     };
     $('temp').onclick = idle(temp);
     $('shuffle').onclick = idle(shuffle);
-    $('hint').onclick = idle(hint);
     $('hold').onclick = idle(hold);
     $('peek').onclick = idle(look);
     $('lift').onclick = idle(() => {

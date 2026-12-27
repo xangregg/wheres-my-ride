@@ -26,12 +26,13 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Sizes 1x2, 1x2.5 and 1x3 with 4, 6 and 8 seats | 1x2, 1x3 and 1x4 packed less interestingly and needed bigger bays |
 | Angled bays at full vehicle size | Vehicles used to shrink to fit; parallel bays would be wider than the lot |
 | Decks hide what is under them | Hidden information, like stacked tiles in Shanghai. It takes away certainty on purpose; power-ups are the answer to it |
-| No undo, and a restart costs 5 coins with no refund | Undo removed the tension, and refunds let you use hints and then restart for free |
+| No undo, and a restart costs 5 coins with no refund | Undo removed the tension, and refunds let you use power-ups and then restart for free |
 | No bonuses for skipping power-ups or restarts | You already pay for both |
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
-| Power-ups appear between levels 1 and 5 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
+| Power-ups appear between levels 2 and 5 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
+| No hints | A 10-coin Hint showed one winning move. By the time you wanted it, the level was usually lost already |
 | Pop-up space (one use) | A permanent extra space was removed; it bought an easier level |
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
