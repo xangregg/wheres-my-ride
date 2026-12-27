@@ -152,6 +152,7 @@
         return -1;
     };
     const freeList = (level, s) => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && blocker(level, s, i) < 0);
+    const noOtherMove = (level, s, i) => freeList(level, s).every(j => j === i);
 
 // The space where someone of color c would board: the matching vehicle with the fewest seats left, or -1.
     function rideFor(level, s, c) {
@@ -551,6 +552,7 @@
         start,
         copy,
         blocker,
+        noOtherMove,
         freeList,
         send,
         board,

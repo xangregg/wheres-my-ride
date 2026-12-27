@@ -23,7 +23,7 @@
     const ACH = [
         ['open', 'Opening day', 'Finish a level', 20], ['spare', 'Room to spare', 'From level 5, win without filling every space', 30],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 20], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
-        ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40], ['last', 'Delayed gratification', 'Clear a deck after everything around it is gone', 40],
+        ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40], ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100],
         ['clean', 'Smooth operator', '5 levels in a row, no restarts or power-ups', 60], ['bus', 'Bus depot', 'Fill 25 buses', 40],
         ['crowd', 'Crowd mover', 'Board 1,000 passengers', 60], ['ten', 'Head dispatcher', 'Finish level 10', 60],
@@ -854,7 +854,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             setPick('');
         }
         const log = [], base = s.aside?.base, up = level.vehicles[i].up,
-            mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length;
+            mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length,
+            waited = R.noOtherMove(level, s, i);
         const bay = R.send(level, s, i, log, lift);
         for (const l of log)
             if (l.aside)
@@ -867,7 +868,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
             if (level.vehicles.every((v, k) => !s.out[k] || v.up === up))
                 award('first');
-            if (level.vehicles.every((v, k) => s.out[k] || v.under === up))
+            if (waited)
                 award('last');
             if (level.decks.length > 1 && level.vehicles.every((v, k) => !!s.out[k] === v.up >= 0))
                 award('both');   // every deck vehicle is out, and nothing else

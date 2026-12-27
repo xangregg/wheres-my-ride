@@ -131,3 +131,24 @@ test('with a waiting area, everyone still boards exactly once, in their own colo
     }
     assert.ok(used > 0);
 });
+
+// Delayed gratification once missed a vehicle that was only partly under the deck and blocked by one hidden there.
+test('a deck can be cleared last with a blocked vehicle still sticking out from under it', () => {
+    let partly = 0;
+    for (const n of LEVELS) {
+        const level = levelFor(n, 0, 99), s = R.start(level), V = level.vehicles;
+        for (let free; (free = R.freeList(level, s)).length;) {
+            const i = free.find(j => V[j].up < 0) ?? free[0], d = V[i].up;   // the deck waits until nothing else can leave
+            const last = d >= 0 && V.every((v, j) => j === i || s.out[j] || v.up !== d);
+            const left = V.filter((v, j) => j !== i && !s.out[j]);
+            if (last && left.every(v => v.under === d))
+                assert.ok(R.noOtherMove(level, s, i), `level ${n}`);
+            else if (last && R.noOtherMove(level, s, i) && left.some(v => v.up < 0 && v.under < 0))
+                partly++;
+            if (free.length > 1)
+                assert.ok(!R.noOtherMove(level, s, i), `level ${n}`);
+            R.send(level, s, i);
+        }
+    }
+    assert.ok(partly > 0);
+});
