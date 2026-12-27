@@ -36,6 +36,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
 | Messages are pills in the bottom-left corner | A line below the board took space and was easy to miss. There is no message for an ordinary blocked vehicle: the bump and flash say it |
+| Every third level from 12 is a special night (`NIGHTS`): all buses, all slanted, or one big deck | Nothing new happened after level 10. These reuse existing parts, so there are no new rules to learn |
 | Venue names decide the levels | Friends can compare by playing the same venue |
 
 Color shuffle always leaves a winnable position. Airlift, color swap and waiting area do not promise that.

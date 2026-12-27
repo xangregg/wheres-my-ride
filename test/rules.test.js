@@ -152,3 +152,20 @@ test('a deck can be cleared last with a blocked vehicle still sticking out from 
     }
     assert.ok(partly > 0);
 });
+
+test('special nights take turns from level 12, and leave the other levels alone', () => {
+    const nights = LEVELS.filter(n => levelFor(n).night);
+    assert.deepEqual(nights, LEVELS.filter(n => n >= 12 && n % 3 === 0));
+    assert.deepEqual(nights.slice(0, 4).map(n => levelFor(n).night), ['bus', 'slant', 'deck', 'bus']);
+    for (const n of nights) {
+        const {night, vehicles, decks, cols, rows} = levelFor(n), text = `level ${n}`;
+        if (night === 'bus')
+            assert.ok(vehicles.every(v => v.len === 3), text);
+        else if (night === 'slant')
+            assert.ok(vehicles.every(v => v.a % 2), text);
+        else {
+            assert.equal(decks.length, 1, text);
+            assert.ok(decks[0].w * decks[0].h > cols * rows / 2, text);
+        }
+    }
+});

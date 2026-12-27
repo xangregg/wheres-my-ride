@@ -1093,6 +1093,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
     }
 
+    const NIGHT = {
+        bus: 'Charter night: nothing but buses.',
+        slant: 'Slant night: everyone parked at an angle.',
+        deck: 'Big deck night: half the lot is underneath.'
+    };
+
 // The farthest level reached in finished games. Power-ups met in one game stay available in the next.
     const farthest = () => Math.max(0, ...scores.map(r => +r.level || 0));
     const unlocked = k => Math.max(save.max, farthest()) >= UNLOCK[k];
@@ -1102,6 +1108,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return 'Click a vehicle that has a clear way out. Match the front of the line.';
         if (n === 4)
             return 'New: a parking deck. Drive everything off it to see what’s underneath.';
+        if (level.night)
+            return NIGHT[level.night];
         const names = Object.keys(UNLOCK).filter(k => UNLOCK[k] === n && farthest() < n).map(k => $(k).querySelector('b').textContent.toLowerCase());
         return names.length ? `New: ${names.join(' and ')}.` : '';
     }

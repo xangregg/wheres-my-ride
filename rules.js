@@ -7,7 +7,7 @@
     const GRAZE = .08;                                 // overlaps thinner than this do not block
     const HL = len => len / 2 - .075;                  // half the length
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 3;                                     // raise when generated levels change
+    const GEN = 4;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -300,7 +300,17 @@
         return lost / runs;
     }
 
+// From level 12, the levels without an ordinary deck take turns being a special night. Same rules, unusual lot.
+// lens: the vehicle lengths in use. big: width in cells of a deck that runs the full depth of the lot.
+    const NIGHTS = [
+        {night: 'bus', lens: [3]},
+        {night: 'slant', diag: 1},
+        {night: 'deck', decks: 1, big: 7, cols: 12, rows: 7}
+    ];
+    const FIRST_NIGHT = 12;
+
     function settings(n) {
+        const night = n >= FIRST_NIGHT && n % 3 === 0 ? NIGHTS[(n - FIRST_NIGHT) / 3 % NIGHTS.length] : null;
         return {
             cols: Math.min(14, 9 + Math.floor((n - 1) / 2)),
             rows: Math.min(8, 5 + Math.floor(n / 3)),
@@ -310,12 +320,13 @@
             decks: n < 4 || n % 3 === 0 ? 0 : n >= 10 && n % 2 === 0 ? 2 : 1,
             bays: 4,
             open: n < 3 ? 2 : n < 7 ? 3 : 4,
-            target: Math.min(.92, .05 + n * .07)
+            target: Math.min(.92, .05 + n * .07),
+            ...night
         };
     }
 
 // Fill a box with vehicles. Of several places that fit, take the one that sits snugly against its neighbors.
-    function pack(r, box, fill, diag, ok) {
+    function pack(r, box, fill, diag, ok, lens) {
         const vs = [], ou = r(), ov = r();
         let area = 0;
         const probe = (x, y) => !inside(box, x, y, 0) || vs.some(w => {
@@ -328,7 +339,7 @@
             let best = null;
             let top = -1;
             for (let t = 0, fits = 0; t < 90 && fits < 14; t++) {
-                const len = pick(r, area < box.w * box.h * .25 ? [3, 3, 2.5, 2] : [2, 2, 2.5, 2.5, 3]);
+                const len = pick(r, lens || (area < box.w * box.h * .25 ? [3, 3, 2.5, 2] : [2, 2, 2.5, 2.5, 3]));
                 const v = {len, a: tilt ? pick(r, [1, 3]) : r() < .55 ? 0 : 2};
                 if (tilt) {   // a grid turned by 45 degrees, so tilted ones sit flush together
                     const u = (Math.floor(r() * 120) - 60 + ou) / 4, w = Math.floor(r() * 32) - 16 + ov;
@@ -368,8 +379,8 @@
     function layout(r, o) {
         const {cols, rows} = o, decks = [], sides = shuffled(r, [0, 1]);
         for (let k = 0; k < o.decks; k++) {              // decks sit in corners or run down one side
-            const h = r() < .35 && o.decks < 2 ? rows : Math.min(rows, 3 + Math.floor(r() * 2));
-            const w = h === rows ? 4 : 4 + Math.floor(r() * 2);
+            const h = o.big || (r() < .35 && o.decks < 2) ? rows : Math.min(rows, 3 + Math.floor(r() * 2));
+            const w = o.big || (h === rows ? 4 : 4 + Math.floor(r() * 2));
             decks.push({x: sides[k] ? cols - w : 0, y: r() < .5 ? 0 : rows - h, w, h});
         }
         const lot = {x: 0, y: 0, w: cols, h: rows};
@@ -384,13 +395,13 @@
             const hid = corners(v).every(([x, y]) => inside(d, x, y, .06)), share = out / 21 * v.len;
             v.under = hid ? decks.indexOf(d) : v.under >= 0 ? v.under : -1;
             return hid || out === 21 || share > .9;
-        }));
+        }), o.lens);
         for (const v of vs) {
             v.up = -1;
             v.under = decks.findIndex(d => corners(v).every(([x, y]) => inside(d, x, y, .06)));
         }
         decks.forEach((d, k) => {
-            for (const v of pack(r, d, .72, o.diag, v => [v.a, v.a + 4].some(a => dropsOff(v, a, d, cols, rows))))
+            for (const v of pack(r, d, .72, o.diag, v => [v.a, v.a + 4].some(a => dropsOff(v, a, d, cols, rows)), o.lens))
                 vs.push({...v, up: k, under: -1});
         });
         // Peel from the outside in. Each vehicle gets a direction that is clear once the earlier ones are gone.
@@ -499,6 +510,7 @@
             }
         }
         best.n = n;
+        best.night = o.night;
         best.bays = bays;                    // built to be winnable with 4, so more spaces only make it easier
         // Levels are built with strict blocking, then played with near misses forgiven. That only removes
         // blockers, so the answer found above still works.
