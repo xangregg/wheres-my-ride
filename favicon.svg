@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The van from the front of the line, on the curb's yellow. The tile keeps it readable on light and dark tabs. -->
+  <rect width="32" height="32" rx="7" fill="#ffc62e"/>
+  <path d="M3 23.5V10.5Q3 7 6.5 7H18.5Q20.8 7 22 8.8L25.5 14Q29 14.8 29 18V23.5z" fill="#2b7de0"/>
+  <path d="M6 10.2H11.5V15H6zM14 10.2H18.6L21.8 15H14z" fill="#fff"/>
+  <g fill="#1d2b22" stroke="#ffc62e" stroke-width="1.6"><circle cx="9.5" cy="23.5" r="4.2"/><circle cx="22.5" cy="23.5" r="4.2"/></g>
+</svg>

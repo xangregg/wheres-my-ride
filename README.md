@@ -2,6 +2,10 @@
 
 A color-matching parking puzzle. You're the dispatcher: send cars, vans and buses out of a crowded lot to the curb, where each picks up riders of its own color. Run out of loading spaces and you're gridlocked.
 
+**Play it: https://xangregg.github.io/wheres-my-ride/**
+
+![A crowded parking lot seen from above, with riders in line at the curb and buses picking them up](preview.png)
+
 Plain HTML, CSS and JavaScript. There is no build step, and nothing to install to play or to run the main tests.
 
 ## Run it
@@ -25,6 +29,8 @@ Check the traffic in Chrome, about two minutes (run `npm install` once first):
 | `index.html` | The page, its styles and the control panel |
 | `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
 | `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores and saving |
+| `favicon.svg` | The browser tab icon |
+| `preview.png` | The picture shown above and in link previews |
 | `test/` | Tests for `rules.js` |
 | `browser/` | A traffic test that plays levels in Chrome |
 | `CLAUDE.md` | Design decisions and working notes, for Claude Code and anyone else picking this up |
@@ -37,3 +43,6 @@ Check the traffic in Chrome, about two minutes (run `npm install` once first):
 - **Prices, difficulties and achievements** are the constants at the top of `ui.js`. The prices shown on the buttons are also written in `index.html`.
 - **Saved games and scores** are in the browser's local storage, under `loading-zone-1` and `loading-zone-scores` (the game's first name). Renaming the keys would lose them.
 
+## License
+
+[0BSD](LICENSE)

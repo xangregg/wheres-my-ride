@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "A color-matching parking puzzle game",
+  "license": "0BSD",
   "scripts": {
     "test": "node --test",
     "test:browser": "node browser/traffic.mjs"
