@@ -1541,7 +1541,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function stuckBox() {
         const fee = spacePrice(), need = COLORS[level.queue[s.q]][0];
-        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices"><button class="big" id="sr">Try again</button>${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="se">End game</button></div>`);
+        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices"><button class="big" id="sr">Restart level</button>${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="se">End game</button></div>`);
         aboveLot();
         settleIn();
         $('box').focus({preventScroll: true});      // not on a button: Enter would spend coins
