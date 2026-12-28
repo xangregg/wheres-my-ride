@@ -153,7 +153,7 @@ test('a deck can be cleared last with a blocked vehicle still sticking out from 
 
 test('a call is early by choice only when a match for the front was free', () => {
     let forced = 0, chosen = 0;
-    for (const n of [2, 5, 8]) {
+    for (let n = 2; n <= 12; n++) {
         const level = levelFor(n), s = R.start(level), r = R.rng(n);
         while (!over(level, s)) {
             const free = R.freeList(level, s), match = free.filter(i => s.colors[i] === level.queue[s.q]);
@@ -233,4 +233,45 @@ test('a valet refuses a move that would lock vehicles in a ring', () => {
         });
     }
     assert.ok(found > 0);
+});
+
+test('a deck in use blocks the way under it, but not the way out from under it', () => {
+    // A 3 x 3 deck in the top right corner of an empty lot, with one car on it. Directions: 0 right, 2 down, 4 left, 6 up.
+    const free = (v, sent = 0) => {
+        const vehicles = [{x: 7, y: 1.5, len: 2, a: 0, up: 0, under: -1}, {len: 2, up: -1, under: -1, ...v}];
+        const level = R.place({cols: 8, rows: 6, decks: [{x: 5, y: 0, w: 3, h: 3}], vehicles}, {});
+        return R.blocker(level, {out: [sent, 0]}, 1) < 0;
+    };
+    assert.ok(!free({x: 2, y: 1.5, a: 0}), 'toward the deck');
+    assert.ok(free({x: 2, y: 1.5, a: 0}, 1), 'the deck is empty');
+    assert.ok(free({x: 2, y: 1.5, a: 4}), 'away from it');
+    assert.ok(free({x: 2, y: 3.5, a: 0}), 'right beside it');
+    assert.ok(!free({x: 5, y: 1.5, a: 0}), 'half under it, facing in');
+    assert.ok(free({x: 5, y: 1.5, a: 4}), 'half under it, facing out');
+    assert.ok(free({x: 6.5, y: 2.6, a: 2}), 'mostly under it, facing out');
+    assert.ok(!free({x: 3, y: 4.5, a: 7}), 'at an angle');
+    assert.ok(free({x: 3.5, y: 1.5, a: 3}), 'at an angle, away');
+
+    // In real levels, no one leaves along a line that goes well under a deck.
+    let blocked = 0;
+    for (const n of LEVELS) {
+        const level = levelFor(n), s = R.start(level);
+        level.vehicles.forEach((v, i) => {
+            if (v.up >= 0)
+                return;
+            const under = level.decks.some(d => {
+                for (let t = R.HL(v.len), hid = 0; t < 20; t += .05) {
+                    const x = v.x + R.DX[v.a] * t, y = v.y + R.DY[v.a] * t;
+                    hid += x > d.x && x < d.x + d.w && y > d.y && y < d.y + d.h;
+                    if (hid > 8)
+                        return true;
+                }
+                return false;
+            });
+            blocked += under;
+            if (under)
+                assert.ok(R.blocker(level, s, i) >= 0, `level ${n}, vehicle ${i}`);
+        });
+    }
+    assert.ok(blocked > 0);
 });

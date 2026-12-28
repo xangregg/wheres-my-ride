@@ -5,12 +5,13 @@
     const DX = [1, Z, 0, -Z, -1, -Z, 0, Z], DY = [0, Z, 1, Z, 0, -Z, -1, -Z];
     const HW = .39;                                    // half the width of a vehicle, in cells
     const GRAZE = .08;                                 // overlaps thinner than this do not block
+    const CLIP = .3;                                   // cells; a way out may cut the corner of a deck by this much
     const HL = len => len / 2 - .075;                  // half the length
     const SLIDE_STEP = .05;                            // cells; how finely a valet move is measured
     const SLIDE_ROOM = .15;                            // cells left in front of whatever stops it, like neighbors in a fresh lot
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 5;                                     // raise when generated levels change
+    const GEN = 6;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -101,16 +102,43 @@
         return true;
     }
 
-// blockers[i]: what has to go before i can, nearest first.
+// Free distance from the nose of v, on the ground, to where its way out in direction a goes under deck d, or Infinity.
+// No one can see what is under there, so the player has to take it as blocked, and the rules agree. Driving out from
+// under a deck is fine.
+    function deckGap(v, d, a = v.a) {
+        const c = DX[a], s = DY[a], nose = HL(v.len);
+        let near = Infinity;
+        for (let k = -4; k <= 4; k++) {               // lines along the way out, from one side of the vehicle to the other
+            const q = k / 4 * (HW - GRAZE), x = v.x - q * s, y = v.y + q * c;
+            let from = nose, to = Infinity;
+            for (const [p, dir, lo, hi] of [[x, c, d.x, d.x + d.w], [y, s, d.y, d.y + d.h]]) {
+                if (dir) {
+                    from = Math.max(from, Math.min((lo - p) / dir, (hi - p) / dir));
+                    to = Math.min(to, Math.max((lo - p) / dir, (hi - p) / dir));
+                }
+                else if (p <= lo || p >= hi)
+                    to = -1;
+            }
+            if (to - from > CLIP)
+                near = Math.min(near, from - nose);
+        }
+        return near;
+    }
+
+// blockers[i]: what has to go before i can, nearest first. A deck in the way counts as every vehicle on it.
     function link(level, graze = 0) {
         const V = level.vehicles;
         level.blockers = V.map(v => {
-            const a = [];
+            const a = [], roofs = v.up < 0 ? level.decks.map(d => deckGap(v, d)) : [];
             V.forEach((w, j) => {
                 if (w === v)
                     return;
                 if (v.under >= 0 && w.up === v.under)
                     a.push([-1, j]);
+                else if (v.up < 0 && w.up >= 0) {
+                    if (roofs[w.up] < Infinity)
+                        a.push([roofs[w.up], j]);
+                }
                 else if ((v.up >= 0) === (w.up >= 0)) {
                     const g = gapTo(v, w, v.a, graze);
                     if (g < Infinity)
@@ -483,7 +511,7 @@
         // Peel from the outside in. Each vehicle gets a direction that is clear once the earlier ones are gone.
         const ways = vs.map(v => [v.a, v.a + 4].filter(a => v.up < 0 || dropsOff(v, a, decks[v.up], cols, rows)).map(a => ({
             a, len: toEdge({...v, a}, cols, rows),
-            by: vs.map((w, j) => j).filter(j => vs[j] !== v && (v.under >= 0 && vs[j].up === v.under || (v.up >= 0) === (vs[j].up >= 0) && gapTo(v, vs[j], a) < Infinity))
+            by: vs.map((w, j) => j).filter(j => vs[j] !== v && (v.up < 0 && vs[j].up >= 0 && (vs[j].up === v.under || deckGap(v, decks[vs[j].up], a) < Infinity) || (v.up >= 0) === (vs[j].up >= 0) && gapTo(v, vs[j], a) < Infinity))
         })));
         const here = new Set(vs.keys()), kept = [];
         while (here.size) {
@@ -635,6 +663,7 @@
         corners,
         overlap,
         gapTo,
+        deckGap,
         toEdge,
         deckBusy,
         makeLevel,

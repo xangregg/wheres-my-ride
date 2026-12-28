@@ -876,6 +876,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return false;
     }
 
+// What stops vehicle i, when b is its blocker: the distance to it in cells, and the deck, if it is a deck or something under one.
+    function stop(i, b) {
+        const v = level.vehicles[i], w = level.vehicles[b];
+        return v.up < 0 && w.up >= 0 ? {gap: R.deckGap(v, level.decks[w.up]), roof: w.up}
+            : {gap: R.gapTo(v, w, v.a, R.GRAZE), roof: covered(b) ? w.under : -1};
+    }
+
 // ---------- moves ----------
     function flash(g) {
         g.classList.remove('flash');
@@ -900,16 +907,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (pick === 'lift' && !liftable(i))
             return say(b < 0 ? `That ${name} can drive out by itself.` : `That ${name} is partly under the deck.`);
         if (b >= 0 && pick !== 'lift') {
-            const g = car(i), v = level.vehicles[i], [x, y] = home(v),
-                gap = Math.max(0, R.gapTo(v, level.vehicles[b]) * C) + 3, dark = covered(b);
-            flash(dark ? svg.querySelector(`.deck[data-d="${level.vehicles[b].under}"]`) : car(b));
+            const g = car(i), v = level.vehicles[i], [x, y] = home(v), {gap: room, roof} = stop(i, b), gap = room * C + 3;
+            flash(roof >= 0 ? svg.querySelector(`.deck[data-d="${roof}"]`) : car(b));
             beep(110, .1, 'square', .04);
             tween(200 + gap * 1.5, t => {
                 const d = Math.sin(Math.PI * t) * gap;
                 put(g, x + R.DX[v.a] * d, y + R.DY[v.a] * d, v.a * 45, 1, v.up >= 0 ? .25 : 0);
             });
-            if (dark)
-                say(`Something under the deck is blocking that ${name}.`);   // otherwise the bump and the flash say it
+            if (roof >= 0)
+                say(`That ${name} can’t drive under the deck. Clear the deck first.`);   // otherwise the bump and the flash say it
             return;
         }
         const lift = pick === 'lift', fee = spacePrice(), cost = fee + (lift ? PRICE.lift : 0);
@@ -1596,11 +1602,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         if (i < 0 || s.out[i] || covered(i))
             return;
-        const v = level.vehicles[i], b = R.blocker(level, s, i), [x, y] = home(v), nose = R.HL(v.len) * C + 5,
+        const v = level.vehicles[i], b = R.blocker(level, s, i), {gap, roof} = b >= 0 ? stop(i, b) : {roof: -1}, [x, y] = home(v), nose = R.HL(v.len) * C + 5,
             w = (R.HW - R.GRAZE) * C;   // the beam is as wide as the path that must be clear
-        const len = (b >= 0 ? R.gapTo(v, level.vehicles[b], v.a, R.GRAZE) * C : R.toEdge(v, level.cols, level.rows) * C + 26) - 5;
-        if (b >= 0 && covered(b))
-            svg.querySelector(`.deck[data-d="${level.vehicles[b].under}"]`)?.classList.add('blk');
+        const len = (b >= 0 ? gap * C : R.toEdge(v, level.cols, level.rows) * C + 26) - 5;
+        if (roof >= 0)
+            svg.querySelector(`.deck[data-d="${roof}"]`)?.classList.add('blk');
         else if (b >= 0)
             svg.querySelector(v.up >= 0 ? '#edge2' : '#edge').innerHTML = contact(v, level.vehicles[b]);
         let h = '';

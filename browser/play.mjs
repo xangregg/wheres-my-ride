@@ -13,7 +13,7 @@ const page = new URL('../index.html', import.meta.url).href;
 const KEY = 'loading-zone-1', BOARD = 'loading-zone-scores';
 const DESKTOP = {viewport: {width: 1000, height: 760}};
 const PHONE = {viewport: {width: 390, height: 664}, hasTouch: true, isMobile: true};
-const END_WAIT = 30000; // ms for the last vehicles of a level to drive off
+const END_WAIT = 60000; // ms for the last vehicles of a level to drive off
 const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'});
 
 // ---------- helpers ----------
@@ -479,6 +479,22 @@ const checks = {
             assert.equal(await tab.locator('.veh.can').count(), 0, id);
         }
         assert.equal(await coins(tab), before);
+        return tab;
+    },
+
+    async 'a vehicle that would have to drive under a deck stays, and the deck says so'() {
+        const tab = await open({n: 4});
+        const i = await tab.evaluate(() => {
+            const level = Rules.makeLevel(4, 0, 5), s = Rules.start(level), V = level.vehicles;
+            return V.findIndex((v, i) => v.up < 0 && v.under < 0 && V[Rules.blocker(level, s, i)]?.up >= 0);
+        });
+        assert.ok(i >= 0, 'this level has one');
+        await click(tab, `.veh[data-i="${i}"]`);
+        assert.match(await said(tab), /can’t drive under the deck/);
+        assert.equal(await tab.locator('.deck.flash').count(), 1);
+        assert.equal((await saved(tab)).game.s.out[i], 0);
+        await tab.locator(`.veh[data-i="${i}"]`).focus();
+        assert.equal(await tab.locator('.deck.blk').count(), 1);
         return tab;
     },
 
