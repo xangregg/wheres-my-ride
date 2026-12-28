@@ -30,9 +30,11 @@
     const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
 // Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
+    const EARLY_CALLS = 2;             // in one level, for Thinking ahead
     const ACH = [
-        ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
-        ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40], ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
+        ['early', 'Thinking ahead', `Win after calling ${EARLY_CALLS} rides early, when a match was free`, 40],
+        ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once, then win', 50],
+        ['first', 'Instant gratification', 'Clear a deck before sending anything else, then win', 40], ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100],
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60], ['bus', 'Bus depot', 'Fill 25 buses', 20],
         ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30], ['ten', 'Head dispatcher', 'Finish level 10', 60],
@@ -886,6 +888,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const log = [], base = s.aside?.base, up = level.vehicles[i].up,
             mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length,
             waited = R.noOtherMove(level, s, i);
+        if (!lift && R.isEarly(level, s, i))
+            s.early = (s.early || 0) + 1;
         const bay = R.send(level, s, i, log, lift);
         for (const l of log)
             if (l.aside)
@@ -894,10 +898,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (mates > 0)
             award('pair');
         if (mates > 1)
-            award('triple');
+            feat('triple');
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
             if (level.vehicles.every((v, k) => !s.out[k] || v.up === up))
-                award('first');
+                feat('first');
             if (waited)
                 award('last');
             if (level.decks.length > 1 && level.vehicles.every((v, k) => !!s.out[k] === v.up >= 0))
@@ -1200,7 +1204,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('peekp').hidden = paid;
         $('peekn').textContent = paid ? 'Turn on or off' : 'See through the deck';
         $('achn').textContent = `${ACH.filter(([k]) => save.ach[k]).length} of ${ACH.length}`;
-        const far = {bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run};       // achievements that count up
+        const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run};       // achievements that count up
         $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         $('sound').title = save.sound ? 'Sound on' : 'Sound off';
         $('sound').setAttribute('aria-pressed', save.sound);
@@ -1284,6 +1288,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             award('bank');
     }
 
+    function feat(k) {                            // done, but it pays only if the level is won
+        s.feats ??= {};                           // a game saved before there were any
+        if (save.ach[k] || s.feats[k])
+            return;
+        s.feats[k] = 1;
+        say(`${ACH.find(a => a[0] === k)[1]}! Now win the level.`, 'win');
+    }
+
     function win() {
         const n = save.n, isNew = n >= save.max, broke = n >= COUNTS_FROM && save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
         const add = (t, c) => {
@@ -1298,6 +1310,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         save.spoiled = false;
         const met = {
+            early: s.early >= EARLY_CALLS,
+            ...s.feats,
             clean: save.run >= 5,
             bus: save.bus >= 25,
             crowd: save.ppl >= 1000,

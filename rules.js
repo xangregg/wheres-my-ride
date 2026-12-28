@@ -126,6 +126,7 @@
 
 // Each loading space holds null (free), {v, n} (vehicle and passengers aboard) or 0 (closed).
 // s.aside is the group in the waiting area: {c: color, n: people left, from: first of them in the queue, base: where the group began}, or null.
+// s.early counts the vehicles called early by choice (see isEarly), and s.feats marks achievements that will pay if the level is won.
 // s.temp is the index of the temporary space, or -1. It closes once a vehicle has left it.
     function start(level) {
         return {
@@ -134,7 +135,9 @@
             bays: Array(level.bays).fill(null),
             q: 0,
             temp: -1,
-            aside: null
+            aside: null,
+            early: 0,
+            feats: {}
         };
     }
 
@@ -144,7 +147,9 @@
         bays: s.bays.map(b => b && {...b}),
         q: s.q,
         temp: s.temp ?? -1,
-        aside: s.aside ? {...s.aside} : null
+        aside: s.aside ? {...s.aside} : null,
+        early: s.early || 0,
+        feats: {...s.feats}
     });
     const blocker = (level, s, i) => {
         for (const j of level.blockers[i])
@@ -154,6 +159,13 @@
     };
     const freeList = (level, s) => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && blocker(level, s, i) < 0);
     const noOtherMove = (level, s, i) => freeList(level, s).every(j => j === i);
+
+// Is sending i now a choice to plan ahead? Only if a match for the front of the line could have gone instead: with no
+// match free, sending another color is forced, and happens to players who never plan.
+    function isEarly(level, s, i) {
+        const front = level.queue[s.q];
+        return s.colors[i] !== front && freeList(level, s).some(j => s.colors[j] === front);
+    }
 
 // ---------- valet ----------
 // Put vehicles somewhere else: at maps an index to [x, y]. Returns a new level, so the one passed in stays as it was made.
@@ -632,6 +644,7 @@
         copy,
         blocker,
         noOtherMove,
+        isEarly,
         place,
         ringed,
         rollTo,

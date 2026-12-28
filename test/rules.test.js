@@ -153,6 +153,25 @@ test('a deck can be cleared last with a blocked vehicle still sticking out from 
     assert.ok(partly > 0);
 });
 
+test('a call is early by choice only when a match for the front was free', () => {
+    let forced = 0, chosen = 0;
+    for (const n of [2, 5, 8]) {
+        const level = levelFor(n), s = R.start(level), r = R.rng(n);
+        while (!over(level, s)) {
+            const free = R.freeList(level, s), match = free.filter(i => s.colors[i] === level.queue[s.q]);
+            for (const i of free) {
+                const other = !match.includes(i);
+                assert.equal(R.isEarly(level, s, i), other && match.length > 0, `level ${n}`);
+                forced += other && !match.length;
+                chosen += other && match.length > 0;
+            }
+            R.send(level, s, pick(r, free));
+        }
+    }
+    assert.ok(forced > 0 && chosen > 0);
+    assert.equal(R.copy({...R.start(levelFor(2)), early: 2}).early, 2);     // a color swap or shuffle keeps the count
+});
+
 test('special nights take turns from level 12, and leave the other levels alone', () => {
     const nights = LEVELS.filter(n => levelFor(n).night);
     assert.deepEqual(nights, LEVELS.filter(n => n >= 12 && n % 3 === 0));

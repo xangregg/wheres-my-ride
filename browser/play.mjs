@@ -171,10 +171,99 @@ const checks = {
         return (await Promise.all(runs))[0];
     },
 
+    async 'Thinking ahead takes a win with 2 rides called early by choice'() {
+        const runs = [1, 2].map(async want => {
+            const tab = await open({n: 3});
+            const early = await tab.evaluate(want => {
+                const level = Rules.makeLevel(3, 0, 5), s = Rules.start(level);
+                let early = 0;
+                while (!Rules.won(level, s)) {
+                    const wins = Rules.freeList(level, s).filter(i => {
+                        const t = Rules.copy(s);
+                        Rules.send(level, t, i);
+                        return Rules.solve(level, t, 3000).moves;
+                    });
+                    const i = wins.find(i => Rules.isEarly(level, s, i) === early < want) ?? wins[0];
+                    early += Rules.isEarly(level, s, i);
+                    Rules.send(level, s, i);
+                    document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+                }
+                return early;
+            }, want);
+            assert.equal(early, want);
+            assert.equal((await saved(tab)).game.s.early, want);        // a reload keeps the count
+            await tab.waitForSelector('#go', {timeout: END_WAIT});
+            assert.equal((await tab.textContent('#box')).includes('Thinking ahead'), want === 2, `${want} early`);
+            return tab;
+        });
+        return (await Promise.all(runs))[0];
+    },
+
+    async 'Triple parked and Instant gratification pay only on a win'() {
+        // Triple parked: send three of one color, then restart or win. The search keeps the level winnable.
+        const tab = await open({n: 1, coins: 100, ach: {pair: 1}});
+        const go = () => tab.evaluate(() => {
+            const level = Rules.makeLevel(1, 0, 5), click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            const find = (s, path) => {
+                for (const i of Rules.freeList(level, s)) {
+                    const mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length, t = Rules.copy(s);
+                    Rules.send(level, t, i);
+                    if (mates > 1) {
+                        const rest = Rules.solve(level, t, 3000).moves;
+                        if (rest)
+                            return [[...path, i], rest];
+                    }
+                    const found = path.length < 5 && !Rules.won(level, t) && !Rules.stuck(level, t) && find(t, [...path, i]);
+                    if (found)
+                        return found;
+                }
+            };
+            const [first, rest] = find(Rules.start(level), []);
+            first.forEach(click);
+            window.finish = () => rest.forEach(click);
+        });
+        await go();
+        assert.equal(await coins(tab), 100);
+        assert.match(await said(tab), /Triple parked! Now win/);
+        await tab.click('#restart');
+        await tab.click('#cy');
+        assert.equal(await coins(tab), 90);
+        assert.deepEqual((await saved(tab)).game?.s.feats ?? {}, {});
+        await go();
+        await tab.evaluate(() => window.finish());
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await tab.textContent('#box'), /Triple parked\+50/);
+
+        // Instant gratification: empty the deck first, in any order that works. No win, so no pay.
+        const deck = await open({n: 4, coins: 100, ach: {pair: 1, triple: 1}});
+        const cleared = await deck.evaluate(() => {
+            const level = Rules.makeLevel(4, 0, 5), up = level.vehicles.map((v, i) => i).filter(i => level.vehicles[i].up >= 0);
+            const find = (s, path) => {
+                if (path.length === up.length)
+                    return path;
+                for (const i of Rules.stuck(level, s) ? [] : Rules.freeList(level, s).filter(i => up.includes(i))) {
+                    const t = Rules.copy(s);
+                    Rules.send(level, t, i);
+                    const found = find(t, [...path, i]);
+                    if (found)
+                        return found;
+                }
+            };
+            const path = find(Rules.start(level), []);
+            path?.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+            return Boolean(path);
+        });
+        assert.ok(cleared, 'this level has a deck that can be cleared first');
+        assert.deepEqual((await saved(deck)).game.s.feats, {first: 1});
+        assert.equal(await coins(deck), 100);
+        assert.deepEqual(deck.errors, []);
+        return tab;
+    },
+
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 11/);
+            assert.match(await tab.textContent('#achn'), /^0 of 12/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
