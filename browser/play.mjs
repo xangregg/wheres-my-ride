@@ -486,14 +486,31 @@ const checks = {
         let tab;
         for (const device of [DESKTOP, PHONE]) {
             tab = await open({n: 8, coins: 45, ach: {pair: 1}}, {device});
+            // Timed in the page, because a busy computer can take longer than the half second to answer from here.
+            await tab.evaluate(() => {
+                const t0 = () => {
+                    const b = document.querySelector('#sr');
+                    if (!b)
+                        return requestAnimationFrame(t0);
+                    const start = performance.now(), hits = [];
+                    const look = () => {
+                        const r = b.getBoundingClientRect(), t = performance.now() - start;
+                        hits.push([t, Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button'))]);
+                        if (t < 900)
+                            requestAnimationFrame(look);
+                        else
+                            window.hits = hits;
+                    };
+                    look();
+                };
+                t0();
+            });
             await rush(tab, 'jam');
             const before = await coins(tab);
-            await tab.waitForSelector('#sr', {timeout: END_WAIT});
-            const hit = await tab.evaluate(() => {
-                const r = document.querySelector('#sr').getBoundingClientRect();
-                return Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('button'));
-            });
-            assert.ok(!hit, 'a click right after it opens');
+            await tab.waitForFunction(() => window.hits, null, {timeout: END_WAIT});
+            const hits = await tab.evaluate(() => window.hits), soon = hits.filter(([t]) => t < 400);
+            assert.ok(soon.length > 0 && soon.every(([, hit]) => !hit), 'a click right after it opens');
+            assert.ok(hits.at(-1)[1], 'a click later on');
             await tab.keyboard.press('Enter');
             assert.equal(await coins(tab), before);
             const covered = await tab.evaluate(() => {
