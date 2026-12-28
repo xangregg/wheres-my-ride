@@ -16,6 +16,7 @@
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
     const PRICE = {temp: 50, hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20, restart: 10};
+    const POWERS = Object.keys(PRICE).filter(k => k !== 'restart');
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
 // Blue and purple differ in lightness as well as hue, so that red-green color-blind players can tell them apart.
@@ -38,6 +39,7 @@
         ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50],
         ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50],
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
+        ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
         ['triple', 'Triple parked', 'Load 3 vehicles of one color at once, then win', 50],
         ['early', 'Thinking ahead', `Win after calling ${EARLY_CALLS} rides early, when a match was free`, 40],
@@ -65,6 +67,7 @@
         run: 0,
         bus: 0,
         ppl: 0,
+        used: {},
         spoiled: false,
         game: null,
         v: 2
@@ -887,7 +890,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
         moved = true;
         if (lift) {
-            pay(PRICE.lift);
+            pay('lift');
             setPick('');
         }
         const log = [], base = s.aside?.base, up = level.vehicles[i].up,
@@ -916,9 +919,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
     }
 
-    function pay(c) {
-        save.coins -= c;
+    const powersUsed = () => POWERS.filter(k => save.used[k]).length;
+
+    function pay(k) {                  // k: a power-up, or 'restart'
+        save.coins -= PRICE[k];
         save.spoiled = moved = true;   // moved: there is something to restart
+        save.used[k] = 1;
+        if (powersUsed() === POWERS.length)
+            award('all');
     }
 
 // An airlift is for blocked vehicles, and there has to be nothing overhead.
@@ -982,7 +990,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!spot || shuffling || !$('over').hidden || !afford('valet'))
             return;
         const v = level.vehicles[i], from = home(v);
-        pay(PRICE.valet);
+        pay('valet');
         level = spot.level;
         at[i] = spot.to;
         setPick('');
@@ -1014,7 +1022,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!afford('swap'))
             return;
         const a = first, was = [s.colors[a], s.colors[i]];
-        pay(PRICE.swap);
+        pay('swap');
         [s.colors[a], s.colors[i]] = [was[1], was[0]];
         setPick('');
         hud();
@@ -1037,7 +1045,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function restart() {
-        pay(PRICE.restart);
+        pay('restart');
         load(save.n, null, paid);
     }
 
@@ -1058,7 +1066,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (R.won(level, s) || !R.tempReady(s) || !afford('temp'))
             return;
         setPick('');
-        pay(PRICE.temp);
+        pay('temp');
         R.openTemp(s);
         hide();
         render();
@@ -1081,7 +1089,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return say('The next group has no ride here either, so that wouldn’t help.');
         setPick('');
         hide();
-        pay(PRICE.hold);
+        pay('hold');
         const log = [], c = COLORS[level.queue[s.q]][0], n = R.setAside(level, s, log), base = log[0].from;
         for (const l of log)
             if (l.aside)
@@ -1102,7 +1110,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!t)
             return say('No shuffle would help here, so you weren’t charged.');
         setPick('');
-        pay(PRICE.shuffle);
+        pay('shuffle');
         const old = s.colors;
         s = t;
         render();
@@ -1116,7 +1124,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!paid) {
             if (!afford('peek'))
                 return;
-            pay(PRICE.peek);
+            pay('peek');
             paid = true;
         }
         peek = !peek;
@@ -1209,7 +1217,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('peekp').hidden = paid;
         $('peekn').textContent = paid ? 'Turn on or off' : 'See through the deck';
         $('achn').textContent = `${ACH.filter(([k]) => save.ach[k]).length} of ${ACH.length}`;
-        const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run};       // achievements that count up
+        const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // achievements that count up
         $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         $('sound').title = save.sound ? 'Sound on' : 'Sound off';
         $('sound').setAttribute('aria-pressed', save.sound);

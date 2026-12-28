@@ -106,6 +106,28 @@ const checks = {
         return tab;
     },
 
+    async 'Full service pays once every power-up has been used, over several levels, and a restart is not one'() {
+        const others = {temp: 1, hold: 1, swap: 1, shuffle: 1, lift: 1};
+        const tab = await open({n: 11, used: others});
+        await use(tab, 'restart');
+        await use(tab, 'valet');
+        assert.equal(await coins(tab), 500 - 10 - 20);
+        await reload(tab);
+        await tab.click('summary');
+        assert.match(await tab.textContent('#ach'), /Use all 7 power-ups \(6 so far\)/);
+        await tab.click('#peek');
+        assert.equal(await coins(tab), 470 - 20 + 50);
+        assert.equal((await saved(tab)).ach.all, 1);
+        assert.deepEqual(tab.errors, []);
+
+        // A game saved before this was counted.
+        const old = await open({n: 11, used: undefined});
+        await use(old, 'temp');
+        assert.deepEqual((await saved(old)).used, {temp: 1});
+        assert.deepEqual(old.errors, []);
+        return tab;
+    },
+
     async 'spending on Peek halfway through a power-up cannot take coins below zero'() {
         let tab;
         for (const id of ['swap', 'lift', 'valet']) {
@@ -273,7 +295,7 @@ const checks = {
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 12/);
+            assert.match(await tab.textContent('#achn'), /^0 of 13/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
