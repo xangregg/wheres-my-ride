@@ -1676,6 +1676,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             board();
     }
 
+    for (const k in PRICE)
+        $(k).querySelector('.price').append(PRICE[k]);
     $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i><span></span></b></button>`).join('');
     $('quick').onclick = e => {
         const b = e.target.closest('button');
