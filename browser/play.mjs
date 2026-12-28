@@ -113,8 +113,9 @@ const checks = {
         await use(tab, 'valet');
         assert.equal(await coins(tab), 500 - 10 - 20);
         await reload(tab);
-        await tab.click('summary');
+        await tab.click('#achs');
         assert.match(await tab.textContent('#ach'), /Use all 6 power-ups \(5 so far\)/);
+        await tab.click('#ak');
         await tab.click('#peek');
         assert.equal(await coins(tab), 470 - 20 + 50);
         assert.equal((await saved(tab)).ach.all, 1);
@@ -463,10 +464,30 @@ const checks = {
 
     async 'counting achievements say how far along they are'() {
         const tab = await open({n: 6, bus: 12, ppl: 640, run: 3});
-        await tab.click('summary');
+        await tab.click('#achs');
         const text = await tab.textContent('#ach');
         for (const part of ['Fill 25 buses (12 so far)', 'Board 1,000 passengers (640 so far)', 'or power-ups (3 so far)'])
             assert.ok(text.includes(part), part);
+        await tab.keyboard.press('Escape');
+        assert.ok(await tab.isHidden('#over'));
+        return tab;
+    },
+
+    async 'the achievements open over Gridlock and between games, and lead back'() {
+        const jam = await open({n: 6, coins: 49, ach: {pair: 1}});
+        await rush(jam, 'jam');
+        await jam.waitForSelector('#sr', {timeout: END_WAIT});
+        await jam.click('#achs');
+        assert.equal(await jam.locator('#ach li').count(), 13);
+        await jam.click('#ak');
+        assert.ok(await jam.isVisible('#sr'));
+        assert.deepEqual(jam.errors, []);
+
+        const tab = await open();                // the first visit starts at the new game form
+        await tab.click('#achs');
+        await tab.click('#ak');
+        await tab.click('#nf .big');
+        assert.ok(await tab.isHidden('#over'));
         return tab;
     },
 
@@ -535,6 +556,19 @@ const checks = {
             assert.ok(r.bottom <= height + 1, `${width}x${height}: ends at ${r.bottom}`);
             assert.ok(r.page <= width, `${width}x${height}: ${r.page} wide`);
         }
+        return tab;
+    },
+
+    async 'phone on its side: a dialog covers the buttons beside the board'() {
+        const tab = await open({n: 6}, {device: {...PHONE, viewport: {width: 844, height: 390}}});
+        await tab.tap('#achs');
+        const through = await tab.evaluate(() => {
+            const box = document.querySelector('#box').getBoundingClientRect();
+            return [...document.querySelectorAll('aside button, #quick button')].map(b => b.getBoundingClientRect()).filter(r => r.width).map(r => [r.x + 12, r.y + r.height / 2])
+                .filter(([x, y]) => x > box.x + 20 && x < box.right - 20 && y > box.y + 20 && y < box.bottom - 20)
+                .map(([x, y]) => Boolean(document.elementFromPoint(x, y).closest('#box')));
+        });
+        assert.ok(through.length > 0 && through.every(Boolean), String(through));
         return tab;
     },
 

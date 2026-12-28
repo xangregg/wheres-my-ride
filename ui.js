@@ -1245,8 +1245,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('peekp').hidden = paid;
         $('peekn').textContent = paid ? 'Turn on or off' : 'See through the deck';
         $('achn').textContent = `${ACH.filter(([k]) => save.ach[k]).length} of ${ACH.length}`;
-        const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // achievements that count up
-        $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         $('sound').title = save.sound ? 'Sound on' : 'Sound off';
         $('sound').setAttribute('aria-pressed', save.sound);
         $('fast').textContent = save.fast ? 'Speed 2×' : 'Speed 1×';
@@ -1427,6 +1425,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         else
             catchUp();
+    }
+
+    function achievements() {
+        setPick('');
+        const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // the ones that count up
+        const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
+        panel(`<h2 id="bt">Achievements</h2><ul id="ach">${list}</ul><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
+        $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it
     }
 
     let only = 'all';                             // difficulty shown on the board
@@ -1729,6 +1735,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     $('scores2').onclick = $('scores').onclick = () => {
         if (!$('box').dataset.panel || $('over').hidden)
             board();
+    };
+    $('achs').onclick = () => {
+        if (!$('box').dataset.panel || $('over').hidden || save.ended)
+            achievements();
     };
     $('sound').onclick = () => {
         save.sound = !save.sound;
