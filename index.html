@@ -57,8 +57,10 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
 #achs{grid-column:1/-1}#ach{list-style:none;margin:0;padding:0;text-align:left;line-height:1.3;columns:2;column-gap:28px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px;break-inside:avoid;padding:5px 0}@media(max-width:560px){#ach{columns:1}}
 #ach span{color:var(--soft);font-size:13px;grid-column:1}#ach .got b:first-child::after{content:" ✓"}
 #repo{place-self:center;padding:6px 12px;font-size:13px;color:inherit;text-underline-offset:2px}#repo:focus-visible{outline:3px solid var(--ink)}
-#over{position:absolute;inset:0;display:grid;place-items:center;background:#0b1a1066;border-radius:18px;padding:12px}#over[hidden]{display:none}
-#box{background:var(--card);border-radius:18px;padding:22px 24px;width:min(340px,100%);text-align:center;max-height:100%;overflow:auto}
+#over{position:absolute;inset:0;display:grid;place-items:safe center center;background:#0b1a1066;border-radius:18px;padding:12px}#over[hidden]{display:none}
+#box{background:var(--card);border-radius:18px;padding:22px 24px;width:min(340px,100%);text-align:center;max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px);overflow:auto}
+/* A long list scrolls by itself, so that the buttons below it stay in view. */
+#box.wide{display:flex;flex-direction:column}#box>*{flex-shrink:0}#box .scroll{flex-shrink:1;min-height:130px;overflow:auto;position:relative}#box .scroll th{position:sticky;top:0;background:var(--card)}
 #box:focus{outline:none}#box.early{pointer-events:none}
 #box.jam{width:min(520px,100%);align-self:start;padding:16px 20px}#over:has(.jam){background:#0b1a1033}.jam .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jam .big{margin:0}.jam .alt{margin:0;padding:6px 8px;line-height:1.2;text-wrap:balance}.jam .alt:last-child:nth-child(odd){grid-column:1/-1}
 @media(min-width:901px){#app:has(#over:not([hidden])) aside>button:not(#restart){opacity:.45;cursor:default}}
@@ -85,7 +87,7 @@ tr:has(.again){cursor:pointer}@media(hover:hover){tr:has(.again):hover td{backgr
 .spot{cursor:pointer;outline:none}.spot .go{fill:#ffffff2e;stroke:#fff;stroke-width:2.5;stroke-dasharray:6 4}.spot path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.spot:hover .go,.spot:focus-visible .go{fill:#ffffff70;stroke-dasharray:none}
 #pad *{transition:fill .12s,stroke .12s}.man{transition:transform .13s linear,opacity .13s linear}
 svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
-@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}#scene{max-height:none}#over{position:fixed;z-index:5;border-radius:0}aside{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:26px}#gname{order:1}.row,#repo{grid-column:1/-1}}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}#scene{max-height:none}#over{position:fixed;z-index:5;border-radius:0}#box{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}aside{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:26px}#gname{order:1}.row,#repo{grid-column:1/-1}}
 @media(max-width:520px){#say p{font-size:13px;padding:5px 12px}aside>button{min-height:98px}}
 @media(max-width:420px){aside button{grid-template-columns:26px 1fr auto;padding:8px}aside button svg{width:26px}h1{width:100%}}
 #sound{display:grid;grid-template-columns:auto;place-content:center}#sound svg{grid-row:auto;width:28px;height:28px}#sound[aria-pressed=true] .slash,#sound[aria-pressed=false] .waves{display:none}

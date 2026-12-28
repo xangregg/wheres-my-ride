@@ -1431,7 +1431,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         setPick('');
         const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // the ones that count up
         const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
-        panel(`<h2 id="bt">Achievements</h2><p>They pay when you win the level.</p><ul id="ach">${list}</ul><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
+        panel(`<h2 id="bt">Achievements</h2><p>They pay when you win the level.</p><div class="scroll"><ul id="ach">${list}</ul></div><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
         $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it
     }
 
@@ -1456,12 +1456,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const tabs = [['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${t}</button>`).join('');
         const table = !scores.length ? (save.ended ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>' : '<p>No finished games yet. End a game to put it on the board.</p>')
-            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
+            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
             ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`
             : '<button class="big" id="bk">Keep playing</button><button class="alt" id="be">End this game</button>'), true);
+        const me = $('box').querySelector('.mine');
+        if (me)
+            me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
         $('box').querySelectorAll('[data-only]').forEach(b => {
             b.onclick = () => {
                 only = b.dataset.only;

@@ -608,6 +608,25 @@ const checks = {
         return tab;
     },
 
+    async 'a long high scores list scrolls by itself, and the buttons stay in view'() {
+        const scores = Array.from({length: 14}, (_, i) => ({date: i + 1, name: 'Thornbury Convention Center', mode: 'medium', level: 20 - i, restarts: 1, ppl: 1, coins: 1}));
+        for (const [width, height] of [[1000, 760], [1000, 1100], [1400, 700], [700, 900], [390, 664]])
+            for (const ended of [0, 14]) {           // 14: the game just finished, in last place
+                const tab = await open({n: 6, ended}, {device: {viewport: {width, height}}, scores});
+                if (!ended)
+                    await tab.evaluate(() => document.querySelector('#scores').click());
+                const r = await tab.evaluate(() => {
+                    const list = document.querySelector('#box .scroll'), rect = q => document.querySelector(q).getBoundingClientRect(), me = document.querySelector('.mine')?.getBoundingClientRect(), l = list.getBoundingClientRect();
+                    return {scrolls: list.scrollHeight > list.clientHeight, top: rect('#box').top, over: rect('#over').top, box: rect('#box').bottom, button: [...document.querySelectorAll('#box > button, #nf .big')].at(-1).getBoundingClientRect().bottom, mine: !me || me.top >= l.top && me.bottom <= l.bottom + 1};
+                });
+                assert.ok(r.button <= r.box && r.box <= height, `${width}x${height}: button ends at ${r.button}, box at ${r.box}`);
+                assert.ok(r.top >= r.over, `${width}x${height}: starts at ${r.top}`);
+                assert.ok(r.mine && (r.scrolls || height > 1000), `${width}x${height} ${JSON.stringify(r)}`);
+                await tab.context().close();
+            }
+        return open({n: 6});
+    },
+
     async 'phone: the high scores fit across the screen'() {
         const score = {name: 'Thornbury Convention Center', mode: 'medium', level: 12, restarts: 34, ppl: 1234, coins: 1234};
         const tab = await open({n: 6}, {device: {...PHONE, viewport: {width: 320, height: 568}}, scores: [{...score, date: 1}, {...score, date: 2}]});
