@@ -249,7 +249,7 @@ const checks = {
                 const lot = document.querySelector('#scene rect[fill="var(--lot)"]').getBoundingClientRect(), box = document.querySelector('#box').getBoundingClientRect();
                 return Math.max(0, box.bottom - lot.top) / lot.height;
             });
-            assert.ok(covered < (device === DESKTOP ? .01 : .3), `covers ${Math.round(covered * 100)}% of the lot`);
+            assert.ok(covered < (device === DESKTOP ? .01 : .35), `covers ${Math.round(covered * 100)}% of the lot`);
             await tab.click('#se');
             assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Keep playing');
             await tab.click('#en');

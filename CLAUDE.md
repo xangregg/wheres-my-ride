@@ -34,6 +34,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
+| Levels grow twice as fast as they first did (`RAMP`) | In simulations, a good player hardly ever lost before level 10. Now trouble starts around level 5, and levels 1 to 3 are still gentle |
 | Power-ups appear between levels 2 and 7 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
 | Valet moves a vehicle up or back within the lot | An idea that replaced Hint: it lets the player rearrange the lot instead of bending the rules |
 | Prices follow how often a power-up saves a just-lost game, and how much skill that takes | In simulations the pop-up space saved 94% with no skill, so it went up to 50. Airlift (82%), swap (72%) and Valet (38%) need the right vehicle, so they went down. A 5-coin restart made every power-up look like a bad deal |

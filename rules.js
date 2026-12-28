@@ -10,7 +10,7 @@
     const SLIDE_ROOM = .15;                            // cells left in front of whatever stops it, like neighbors in a fresh lot
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 4;                                     // raise when generated levels change
+    const GEN = 5;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -376,18 +376,22 @@
     ];
     const FIRST_NIGHT = 12;
 
+// How fast the levels grow. At 1, a good player could hardly lose before level 10; at 2, trouble starts around level 5.
+    const RAMP = 2;
+
     function settings(n) {
         const night = n >= FIRST_NIGHT && n % 3 === 0 ? NIGHTS[(n - FIRST_NIGHT) / 3 % NIGHTS.length] : null;
+        const step = 1 + (n - 1) * RAMP;
         return {
-            cols: Math.min(14, 9 + Math.floor((n - 1) / 2)),
-            rows: Math.min(8, 5 + Math.floor(n / 3)),
-            colors: Math.min(7, 3 + Math.floor(n / 3)),
-            fill: Math.min(.9, .55 + n * .04),
-            diag: n < 2 ? 0 : Math.min(.45, .2 + n * .03),
-            decks: n < 4 || n % 3 === 0 ? 0 : n >= 10 && n % 2 === 0 ? 2 : 1,
+            cols: Math.min(14, 9 + Math.floor((step - 1) / 2)),
+            rows: Math.min(8, 5 + Math.floor(step / 3)),
+            colors: Math.min(7, 3 + Math.floor(step / 3)),
+            fill: Math.min(.9, .55 + step * .04),
+            diag: n < 2 ? 0 : Math.min(.45, .2 + step * .03),
+            decks: n < 4 || n % 3 === 0 ? 0 : n >= 7 && n % 2 === 0 ? 2 : 1,
             bays: 4,
-            open: n < 3 ? 2 : n < 7 ? 3 : 4,
-            target: Math.min(.92, .05 + n * .07),
+            open: step < 3 ? 2 : step < 7 ? 3 : 4,
+            target: Math.min(.92, .05 + step * .07),
             ...night
         };
     }
