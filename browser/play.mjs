@@ -66,11 +66,11 @@ const rush = (tab, how) => tab.evaluate(([how, KEY]) => {
 
 // ---------- checks ----------
 const checks = {
-    async 'a new player sees the goal, and only Restart'() {
+    async 'a new player sees the goal, and no power-ups'() {
         const tab = await open();
         assert.match(await tab.textContent('#box'), /match the colors at the front of the line/);
         await tab.click('#nf .big');
-        assert.equal(await powers(tab), 'restart');
+        assert.equal(await powers(tab), '');
         assert.match(await said(tab), /clear way out/);
         assert.equal(await coins(tab), 50);
         return tab;
@@ -80,13 +80,13 @@ const checks = {
         const seen = [];
         for (const n of [2, 3, 5, 7]) {
             const tab = await open({n});
-            seen.push((await powers(tab)).split(' ').length);
+            seen.push((await powers(tab)).split(' ').filter(Boolean).length);
             assert.match(await said(tab), /^New: /);
             await tab.context().close();
         }
-        assert.deepEqual(seen, [1, 3, 6, 7]);          // level 5 and 7 have a deck, so Peek is there too
+        assert.deepEqual(seen, [0, 2, 5, 6]);          // level 5 and 7 have a deck, so Peek is there too
         const tab = await open({n: 1}, {scores: [{date: 1, name: 'x', mode: 'easy', level: 7, ppl: 1, coins: 1}]});
-        assert.equal(await powers(tab), 'hold lift restart shuffle swap valet');
+        assert.equal(await powers(tab), 'hold lift shuffle swap valet');
         return tab;
     },
 
@@ -177,8 +177,7 @@ const checks = {
         const score = {name: 'x', mode: 'medium', level: 11, ppl: 1, coins: 1};
         await tab.evaluate(([BOARD, list]) => localStorage.setItem(BOARD, JSON.stringify(list)), [BOARD, [{...score, date: 1, ppl: 9e6}, {...score, date: 2, restarts: 0}, {...score, date: 3, restarts: 5, ppl: 9e6}]]);
         await reload(tab);
-        await tab.click('#scores');
-        await tab.click('#be');
+        await tab.click('#end');
         assert.match(await tab.textContent('#box'), /Restarts2/);
         await tab.click('#ey');
         assert.deepEqual(await tab.locator('#box tbody td:nth-child(5)').allTextContents(), ['0', '2', '5', '–']);
@@ -570,12 +569,24 @@ const checks = {
 
     async 'ending a game puts it on the board'() {
         const tab = await open({n: 4, coins: 77});
-        await tab.click('#scores');
-        await tab.click('#be');
+        await tab.click('#end');
         await tab.click('#ey');
         const [score] = await tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)), BOARD);
         assert.deepEqual([score.name, score.level, score.coins], ['First game', 4, 77]);
         assert.ok(await tab.isVisible('#nf'));
+        assert.ok(await tab.isDisabled('#end'));
+
+        // The End game button does the same, also over the Gridlock box.
+        const jam = await open({n: 1});
+        await rush(jam, 'jam');
+        await jam.waitForSelector('#sr', {timeout: END_WAIT});
+        await jam.click('#end');
+        await jam.click('#en');
+        assert.ok(await jam.isVisible('#sr'));
+        await jam.click('#end');
+        await jam.click('#ey');
+        assert.ok(await jam.isVisible('#nf'));
+        assert.deepEqual(jam.errors, []);
         return tab;
     },
 

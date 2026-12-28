@@ -1240,6 +1240,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('lv').textContent = `Level ${save.n}`;
         $('gname').textContent = `${save.name}, ${MODES[save.mode][0].toLowerCase()}`;
         $('restart').disabled = save.ended || !moved || R.won(level, s);
+        $('end').disabled = !!save.ended;
         const poor = k => save.coins < PRICE[k];
         for (const k in UNLOCK)
             $(k).hidden = !unlocked(k);
@@ -1461,7 +1462,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
             ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`
-            : '<button class="big" id="bk">Keep playing</button><button class="alt" id="be">End this game</button>'), true);
+            : '<button class="big" id="bk">Keep playing</button>'), true);
         const me = $('box').querySelector('.mine');
         if (me)
             me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
@@ -1491,10 +1492,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 e.preventDefault();
                 newGame($('nn').value.trim() || venue(), new FormData($('nf')).get('mode'));
             };
-        else {
+        else
             $('bk').onclick = closePanel;
-            $('be').onclick = askEnd;
-        }
     }
 
     const served = () => save.ppl + s.q - (s.aside?.n || 0);          // finished levels plus everyone aboard in this one
@@ -1695,6 +1694,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     $('restart').onclick = () => {
         if (!$('box').dataset.panel)
             askRestart();
+    };
+    $('end').onclick = () => {
+        if (!$('box').dataset.panel)
+            askEnd();
     };
     $('shuffle').onclick = idle(shuffle);
     $('hold').onclick = idle(hold);
