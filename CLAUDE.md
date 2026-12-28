@@ -27,6 +27,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | The Gridlock box sits above the lot and ignores the first half second | In the middle, it hid the lot while asking for a decision, and stray clicks could spend coins |
 | Sizes 1x2, 1x2.5 and 1x3 with 4, 6 and 8 seats | 1x2, 1x3 and 1x4 packed less interestingly and needed bigger bays |
 | Angled bays at full vehicle size | Vehicles used to shrink to fit; parallel bays would be wider than the lot |
+| Everything above the lot is as short as traffic allows (`Q`, `BAY`, `AVE`, `ROAD`) | It makes the lot about 8% bigger on a desktop. In tests, a road a few px narrower, or spaces at 38 or 32 degrees instead of 45, made vehicles hit their neighbors when turning in |
 | Decks hide what is under them | Hidden information, like stacked tiles in Shanghai. It takes away certainty on purpose; power-ups are the answer to it |
 | No undo, and a restart costs 10 coins with no refund | Undo removed the tension, and refunds let you use power-ups and then restart for free |
 | No bonuses for skipping power-ups or restarts | You already pay for both |

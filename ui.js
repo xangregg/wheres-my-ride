@@ -1,6 +1,11 @@
 // Where's My Ride? drawing, animation, coins and saving. The rules live in rules.js.
 {
-    const R = Rules, C = 40, ROAD = 48, Q = 94, BAY = 114, AVE = 80, TOP = Q + BAY + AVE, KEY = 'loading-zone-1',
+// The board from top to bottom: the sidewalk with the line, the loading spaces, the avenue, the lot, and a road around the lot.
+// Every pixel saved above the lot makes the whole board bigger, but traffic needs the room: run the traffic test after a change.
+    const SLANT = 45;                  // degrees between a loading space and the curb. Flatter is shorter, but vehicles turning in then hit the one beside them
+    const SX = Math.cos(SLANT * Math.PI / 180), SY = Math.sin(SLANT * Math.PI / 180);
+    const LINE_Y = 52, BACK_Y = 18;    // the front and back rows of the line
+    const R = Rules, C = 40, ROAD = 38, Q = 76, BAY = Math.round(120 * SY + 31 * SX + 4), AVE = 60, TOP = Q + BAY + AVE, KEY = 'loading-zone-1',
         BOARD = 'loading-zone-scores';
 // Made-up venues that send people to the curb. A game's venue also decides its levels.
     const VENUES = [
@@ -126,13 +131,13 @@
 // ---------- geometry ----------
 // A narrower board shows bigger vehicles on a phone. Below 560, vehicles turning into a space brush the next one too much.
     const W = () => Math.max(level.cols * C + 2 * ROAD, SMALL_SCREEN.matches ? 560 : 660), H = () => TOP + level.rows * C + ROAD;
-    const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2, Z = Math.SQRT1_2;
-    const pitch = () => Math.min(88, (W() - 130) / s.bays.length);
+    const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2;
+    const pitch = () => Math.min(88, (W() - 24 - (BAY - 9) * SX / SY) / s.bays.length);
     const bayX = k => W() / 2 + (k - (s.bays.length - 1) / 2) * pitch();
-// Parked at 45 degrees, nose to the curb, whatever the length.
+// Parked at a slant, nose to the curb, whatever the length.
     const berth = (k, len) => {
-        const d = (3 - len) * C / 2 * Z;
-        return [bayX(k) + d, BAYY - d];
+        const d = (3 - len) * C / 2;
+        return [bayX(k) + d * SX, BAYY - d * SY];
     };
     const home = v => [LX() + v.x * C, TOP + v.y * C];
 
@@ -199,7 +204,7 @@
     const GAP = 24, SMALL = .64, PILL = 62, stand = () => W() / 2 + 4;
     let spots = [];   // [x, y, size] for each place in line
     function layLine() {
-        const y1 = 62, y0 = 24, r = (y1 - y0) / 2, left = r + 24, front = stand() - left, bend = Math.PI * r,
+        const y1 = LINE_Y, y0 = BACK_Y, r = (y1 - y0) / 2, left = r + 24, front = stand() - left, bend = Math.PI * r,
             end = W() - PILL - 26;
         spots = [];
         for (let d = 0; ;) {
@@ -243,7 +248,7 @@
 // The van faces the riders: facing away, it looked like an engine pulling them.
     const marker = (x, y) => `<g id="pad" transform="translate(${x} ${y})"><rect x="-16" y="-16" width="82" height="32" rx="16" fill="var(--pad)" stroke="#0004" stroke-width="1.5"/><g transform="translate(55.5 -9.8) scale(-1.12 1.12)"><path d="M1 15.5V4Q1 1.5 3.5 1.5H17Q19 1.5 20.2 3L24 8.2Q28 8.7 28 12V15.5z" fill="var(--van)"/><path d="M3.8 4.3H9V8.7H3.8zM11 4.3H16V8.7H11zM18 4.3H18.3L21.5 8.7H18z" fill="var(--pad)"/><circle cx="7.5" cy="15.5" r="3.6" fill="var(--van)" stroke="var(--pad)" stroke-width="1.8"/><circle cx="21.5" cy="15.5" r="3.6" fill="var(--van)" stroke="var(--pad)" stroke-width="1.8"/></g></g>`;
 // The waiting area: a painted box on the sidewalk, right of the van, where a group stands two deep.
-    const AREA = () => [stand() + 82, 43, W() - stand() - 98, 37];
+    const AREA = () => [stand() + 82, LINE_Y - 19, W() - stand() - 98, 37];
 
     function waitSpot(k) {
         const [x, y, w] = AREA(), per = Math.floor((w - 14) / 15);
@@ -363,16 +368,16 @@
         for (let x = 1; x < level.cols; x++)
             for (let y = 1; y < level.rows; y++)
                 grid += `M${lx + x * C - 3} ${TOP + y * C}h6m-3-3v6`;
-        const y0 = Q + 5, y1 = Q + BAY - 4, sl = (y1 - y0) / 2, bays = s.bays.map((_, k) => {
+        const y0 = Q + 5, y1 = Q + BAY - 4, rise = (y1 - y0) / 2, sl = rise * SX / SY, bays = s.bays.map((_, k) => {
             const x = bayX(k);
-            return `<path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}H${x + pw + sl}L${x + pw - sl} ${y1}z" fill="${k === s.temp ? '#ff8a1f33' : '#ffffff16'}"/><path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}M${x + pw - sl} ${y1}L${x + pw + sl} ${y0}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>${k === s.temp ? `<path d="M${x - pw - sl + 5} ${y1 - 1}L${x - pw + sl + 5} ${y0 + 1}M${x + pw - sl - 5} ${y1 - 1}L${x + pw + sl - 5} ${y0 + 1}" stroke="#ff8a1f" stroke-width="4" stroke-dasharray="9 7"/><g id="cones" class="${s.bays[k] === 0 ? 'on' : ''}">${[-.62, 0, .62].map(t => cone(x + t * sl, BAYY - t * sl)).join('')}</g>` : ''}`;
+            return `<path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}H${x + pw + sl}L${x + pw - sl} ${y1}z" fill="${k === s.temp ? '#ff8a1f33' : '#ffffff16'}"/><path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}M${x + pw - sl} ${y1}L${x + pw + sl} ${y0}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>${k === s.temp ? `<path d="M${x - pw - sl + 5} ${y1 - 1}L${x - pw + sl + 5} ${y0 + 1}M${x + pw - sl - 5} ${y1 - 1}L${x + pw + sl - 5} ${y0 + 1}" stroke="#ff8a1f" stroke-width="4" stroke-dasharray="9 7"/><g id="cones" class="${s.bays[k] === 0 ? 'on' : ''}">${[-.62, 0, .62].map(t => cone(x + t * sl, BAYY - t * rise)).join('')}</g>` : ''}`;
         }).join('');
         svg.innerHTML = `<defs><clipPath id="pc"><rect width="${PILL}" height="24" rx="12"/></clipPath><clipPath id="cp"><rect width="${w}" height="${h}" rx="${SMALL_SCREEN.matches ? 0 : 18}"/></clipPath></defs><g clip-path="url(#cp)">
 <rect width="${w}" height="${h}" fill="var(--road)"/><rect width="${w}" height="${Q}" fill="var(--walk)"/><path d="M0 ${Q}H${w}" stroke="#ffc62e" stroke-width="5"/>
 <path d="M20 ${LANE}H${w - 20}" stroke="var(--mark)" stroke-width="2.5" stroke-dasharray="14 12" opacity=".55"/>
 ${bays}<rect x="${lx}" y="${TOP}" width="${lw}" height="${lh}" rx="5" fill="var(--lot)"/><path d="${grid}" stroke="var(--mark)" stroke-width="1.5" opacity=".35"/>
 ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
-<g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g><g id="spots"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${spots.at(-1)[0] + 14} 12)"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
+<g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g><g id="spots"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${spots.at(-1)[0] + 14} ${BACK_Y - 12})"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
         const at = (sel, ids) => {
             svg.querySelector(sel).innerHTML = ids.map(vehicle).join('');
         }, all = level.vehicles.map((_, i) => i), bayed = s.bays.filter(Boolean).map(b => b.v);
@@ -386,7 +391,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             if (b) {
                 const g = car(b.v);
                 park(g);
-                put(g, ...berth(k, level.vehicles[b.v].len), -45);
+                put(g, ...berth(k, level.vehicles[b.v].len), -SLANT);
                 fillSeats(b.v, b.n);
             }
         });
@@ -596,7 +601,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const [cx, cy] = home(v), L = LX() - ROAD / 2, Rr = LX() + level.cols * C + ROAD / 2, B = H() - ROAD / 2,
             dx = R.DX[v.a], dy = R.DY[v.a], [bx, by] = berth(bay, v.len);
         const t = Math.min(dx > .1 ? (Rr - cx) / dx : dx < -.1 ? (L - cx) / dx : 1e9, dy > .1 ? (B - cy) / dy : dy < -.1 ? (LANE - cy) / dy : 1e9),
-            x = cx + dx * t, y = cy + dy * t, ex = bx - (LANE - by);
+            x = cx + dx * t, y = cy + dy * t, ex = bx - (LANE - by) * SX / SY;
         const p = [[cx, cy], [x, y]];
         if (y > LANE + 1) {
             let side = x;
@@ -612,14 +617,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Back out of a bay, straighten up, and drive off to the right.
     function backOut(i) {
-        const g = car(i), [x, y] = g._p, back = LANE - y, x1 = x - back, off = W() + 100, m1 = 460,
+        const g = car(i), [x, y] = g._p, back = LANE - y, x1 = x - back * SX / SY, off = W() + 100, m1 = 460,
             m2 = 260 + (off - x1) * .9, ease = t => t * t * (3 - 2 * t);
         return {
             i, g, len: level.vehicles[i].len, up: 0, ms: m1 + m2, at: k => {
                 const t = k * (m1 + m2);
                 if (t < m1) {
                     const q = ease(t / m1);
-                    return [x + (x1 - x) * q, y + back * q, -45 * (1 - ease(Math.max(0, t / m1 * 2 - 1)))];
+                    return [x + (x1 - x) * q, y + back * q, -SLANT * (1 - ease(Math.max(0, t / m1 * 2 - 1)))];
                 }
                 return [x1 + (off - x1) * ((t - m1) / m2) ** 2, LANE, 0];
             }
@@ -646,8 +651,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     async function walk(q, l, from) {
         const v = level.vehicles[l.v], [cx, cy] = berth(l.bay, v.len),
             h = R.HL(v.len) * C - 6, [a, b] = seat(v.len, l.n - 1);
-        const door = cx + h * Z + 6,
-            p = [from.slice(0, 2), [from[0] + Math.sign(door - from[0]) * 10, Q - 9], [door, Q - 9], [cx + h * Z, cy - h * Z], [cx + (a + b) * Z, cy + (b - a) * Z]];
+        const door = cx + h * SX + 6,
+            p = [from.slice(0, 2), [from[0] + Math.sign(door - from[0]) * 10, Q - 9], [door, Q - 9], [cx + h * SX, cy - h * SY], [cx + a * SX + b * SY, cy + b * SX - a * SY]];
         const box = svg.querySelector('#walk');
         box.insertAdjacentHTML('beforeend', `<g>${person(q)}</g>`);
         const g = box.lastChild, legs = g.querySelectorAll('.legs ellipse');
@@ -687,7 +692,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         };
         const go = (async () => {
             if (lifted) {
-                const [a, b] = home(v), r0 = v.a * 45, turn = ((-45 - r0 + 540) % 360) - 180;
+                const [a, b] = home(v), r0 = v.a * 45, turn = ((-SLANT - r0 + 540) % 360) - 180;
                 await open;
                 still.delete(trip);
                 g.classList.remove('queued');
@@ -713,7 +718,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 };
                 await travel(trip);
             }
-            put(g, bx, by, -45);
+            put(g, bx, by, -SLANT);
             park(g);
         })();
         playBoarding(log, go, bay, open);
