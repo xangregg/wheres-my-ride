@@ -13,9 +13,10 @@
     const PRICE = {temp: 50, hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20, restart: 10};
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
+// Blue and purple differ in lightness as well as hue, so that red-green color-blind players can tell them apart.
     const COLORS = [
         ['red', '#e8402a', '#fff'], ['blue', '#2b7de0', '#fff'], ['yellow', '#ffcf33', '#3a2c00'], ['green', '#2fa35a', '#fff'],
-        ['purple', '#8a4fd0', '#fff'], ['pink', '#ff9ec4', '#4d0f2a'], ['white', '#f4f4f1', '#222']
+        ['purple', '#823caa', '#fff'], ['pink', '#ff9ec4', '#4d0f2a'], ['white', '#f4f4f1', '#222']
     ];
     const HAIR = ['#3b2a20', '#4a2f1e', '#1f1b1b', '#2c2320', '#5a3a26', '#33291f'];
     const KIND = {2: 'car', 2.5: 'van', 3: 'bus'},
@@ -1186,7 +1187,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('peekp').hidden = paid;
         $('peekn').textContent = paid ? 'Turn on or off' : 'See through the deck';
         $('achn').textContent = `${Object.keys(save.ach).length} of ${ACH.length}`;
-        $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}</span></li>`).join('');
+        const far = {bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run};       // achievements that count up
+        $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         $('sound').textContent = save.sound ? 'Sound on' : 'Sound off';
         $('sound').setAttribute('aria-pressed', save.sound);
         $('fast').textContent = save.fast ? 'Speed 2×' : 'Speed 1×';
@@ -1221,9 +1223,29 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         say(`${$(k).querySelector('b').textContent}: ${$(k).querySelector('small').textContent.toLowerCase()}. ${TAP} again to use it.`, 'ask');
     }
 
+    function plain() {
+        $('box').classList.remove('wide', 'jam');
+        $('box').style.marginTop = '';
+    }
+
+// The boxes that end a level open by themselves, where a fast player may still be clicking, so they ignore the first moment.
+    const EARLY = 500; // ms
+    function settleIn() {
+        $('box').classList.add('early');
+        setTimeout(() => $('box').classList.remove('early'), EARLY);
+    }
+
+// The Gridlock box sits just above the lot, so that the player can study it while choosing. On a phone it goes as high as it can.
+    function aboveLot() {
+        $('box').classList.add('jam');
+        $('box').style.marginTop = '';
+        const lot = svg.getBoundingClientRect().top + TOP * svg.getScreenCTM().d, r = $('box').getBoundingClientRect();
+        $('box').style.marginTop = `${Math.max(0, lot - 8 - r.bottom)}px`;
+    }
+
     function show(html) {
         delete $('box').dataset.panel;
-        $('box').classList.remove('wide');
+        plain();
         $('box').innerHTML = html;
         $('over').hidden = false;
         $('box').querySelector('button:not(:disabled)').focus({preventScroll: true});
@@ -1232,7 +1254,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function hide() {
         $('over').hidden = true;
         delete $('box').dataset.panel;
-        $('box').classList.remove('wide');
+        plain();
         back = null;
     }
 
@@ -1292,6 +1314,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         catch { /* fine */ }
         $('restart').disabled = true;
         show(`<h2 id="bt">Line cleared!</h2>${rows.map(([t, c]) => `<p><span>${t}</span><b class="price">+${c}<i class="coin"></i></b></p>`).join('')}${rows.length > 1 ? `<p class="t"><span>Coins earned</span><b class="price">+${total}<i class="coin"></i></b></p>` : ''}<button class="big" id="go">Level ${next}</button><button class="alt" id="ge">End game</button>`);
+        settleIn();
         $('go').onclick = () => load(next);
         $('ge').onclick = askEnd;
     }
@@ -1329,6 +1352,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (b) {
             $('box').replaceChildren(...b);
             $('over').hidden = false;
+            if ($('sr'))
+                aboveLot();
         }
         else
             catchUp();
@@ -1399,7 +1424,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             render();
             $('over').hidden = false;
         }
-        panel(`<h2 id="bt">End this game?</h2><p><span>Level reached</span><b>${save.max}</b></p><p><span>Riders served</span><b>${num(served())}</b></p><p><span>Coins</span><b>${num(save.coins)}</b></p><button class="big" id="ey">End game</button><button class="alt" id="en">Keep playing</button>`);
+        panel(`<h2 id="bt">End this game?</h2><p><span>Level reached</span><b>${save.max}</b></p><p><span>Riders served</span><b>${num(served())}</b></p><p><span>Coins</span><b>${num(save.coins)}</b></p><button class="big" id="en">Keep playing</button><button class="alt" id="ey">End game</button>`);
         $('ey').onclick = endGame;
         $('en').onclick = closePanel;
     }
@@ -1436,7 +1461,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function stuckBox() {
         const brief = unlocked('temp') && R.tempReady(s), need = COLORS[level.queue[s.q]][0];
-        show(`<h2 id="bt">Gridlock</h2><p>Every space is taken and the next person needs a ${need} ride.</p>${brief ? `<button class="alt" id="st" ${save.coins < PRICE.temp ? 'disabled' : ''}>Pop-up space for ${PRICE.temp} coins</button>` : ''}${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button>`);
+        show(`<h2 id="bt">Gridlock</h2><p>Every space is taken and the next person needs a ${need} ride.</p><div class="choices">${brief ? `<button class="alt" id="st" ${save.coins < PRICE.temp ? 'disabled' : ''}>Pop-up space for ${PRICE.temp} coins</button>` : ''}${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button></div>`);
+        aboveLot();
+        settleIn();
+        $('box').focus({preventScroll: true});      // not on a button: Enter would spend coins
         $('se').onclick = askEnd;
         $('sr').onclick = restart;
         if (brief)
@@ -1690,5 +1718,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         sizeUp();
         setPick('');
         render();
+    });
+    addEventListener('resize', () => {
+        if ($('box').classList.contains('jam'))
+            aboveLot();
     });
 }

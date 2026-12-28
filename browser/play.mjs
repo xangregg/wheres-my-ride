@@ -231,6 +231,43 @@ const checks = {
         return tab;
     },
 
+    async 'the Gridlock box ignores a stray click and Enter, and leaves the lot in view'() {
+        let tab;
+        for (const device of [DESKTOP, PHONE]) {
+            tab = await open({n: 8}, {device});
+            await rush(tab, 'jam');
+            const before = await coins(tab);
+            await tab.waitForSelector('#sr', {timeout: END_WAIT});
+            const hit = await tab.evaluate(() => {
+                const r = document.querySelector('#st').getBoundingClientRect();
+                return Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('button'));
+            });
+            assert.ok(!hit, 'a click right after it opens');
+            await tab.keyboard.press('Enter');
+            assert.equal(await coins(tab), before);
+            const covered = await tab.evaluate(() => {
+                const lot = document.querySelector('#scene rect[fill="var(--lot)"]').getBoundingClientRect(), box = document.querySelector('#box').getBoundingClientRect();
+                return Math.max(0, box.bottom - lot.top) / lot.height;
+            });
+            assert.ok(covered < (device === DESKTOP ? .01 : .3), `covers ${Math.round(covered * 100)}% of the lot`);
+            await tab.click('#se');
+            assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Keep playing');
+            await tab.click('#en');
+            await tab.click('#sr');         // back in the Gridlock box, and working
+            assert.ok(await tab.isHidden('#over'));
+        }
+        return tab;
+    },
+
+    async 'counting achievements say how far along they are'() {
+        const tab = await open({n: 6, bus: 12, ppl: 640, run: 3});
+        await tab.click('summary');
+        const text = await tab.textContent('#ach');
+        for (const part of ['Fill 25 buses (12 so far)', 'Board 1,000 passengers (640 so far)', 'or power-ups (3 so far)'])
+            assert.ok(text.includes(part), part);
+        return tab;
+    },
+
     async 'nothing that cannot help is sold once every space is taken'() {
         const tab = await open({n: 11});
         await rush(tab, 'jam');
