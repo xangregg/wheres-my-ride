@@ -3,8 +3,9 @@
 //
 //   npm install            (once; uses the Chrome you already have)
 //   npm run test:browser              levels 5, 8, 11 and 13, then 8 and 11 with valet moves along the way,
-//                                     and 2 and 6 on a phone
-//   npm run test:browser -- 20 21v 3p other levels; v adds the valet moves, p plays on a phone-sized board
+//                                     2 and 6 on a phone, and 6 with a pop-up space
+//   npm run test:browser -- 20 21v 3p 5o  other levels; v adds the valet moves, p plays on a phone-sized board,
+//                                     o opens a pop-up space first, which moves the spaces closer together
 //
 // Set CHROME_PATH to use another Chromium-based browser.
 import {chromium} from 'playwright-core';
@@ -18,7 +19,7 @@ tab.on('pageerror', e => errors.push(String(e)));
 await tab.goto(page);
 
 let failed = false;
-for (const name of levels.length ? levels : ['5', '8', '11', '13', '8v', '11v', '2p', '6p']) {
+for (const name of levels.length ? levels : ['5', '8', '11', '13', '8v', '11v', '2p', '6p', '6o']) {
     const n = parseInt(name), valet = name.endsWith('v');
     await tab.setViewportSize(name.endsWith('p') ? {width: 390, height: 664} : {width: 1000, height: 800});
     await tab.evaluate(n => {
@@ -28,6 +29,8 @@ for (const name of levels.length ? levels : ['5', '8', '11', '13', '8v', '11v', 
     }, n);
     await tab.reload();
     await tab.waitForSelector('.veh');
+    if (name.endsWith('o'))
+        await tab.click('#temp');
     const r = await tab.evaluate(play, [n, valet]);
     const ok = r.finished && (!valet || r.slides > 2) && !r.overlaps && !errors.length;
     failed ||= !ok;
@@ -65,7 +68,7 @@ async function play([n, valet]) {
             if (lotToo && layer(g) !== layer(h))
                 return;   // decks pass over the lot
             const d = depth(box(g), box(h));
-            if (d > (lotToo ? 16 : 5)) {   // swinging out of the lot may brush a neighbor
+            if (d > (lotToo ? 16 : 6)) {   // swinging out of the lot, or into a space, may brush a neighbor
                 bad = true;
                 if (d > out.worst) {
                     out.worst = d;

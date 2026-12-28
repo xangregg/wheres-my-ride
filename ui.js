@@ -5,7 +5,7 @@
     const SLANT = 45;                  // degrees between a loading space and the curb. Flatter is shorter, but vehicles turning in then hit the one beside them
     const SX = Math.cos(SLANT * Math.PI / 180), SY = Math.sin(SLANT * Math.PI / 180);
     const LINE_Y = 52, BACK_Y = 18;    // the front and back rows of the line
-    const R = Rules, C = 40, ROAD = 38, Q = 76, BAY = Math.round(120 * SY + 31 * SX + 4), AVE = 60, TOP = Q + BAY + AVE, KEY = 'loading-zone-1',
+    const R = Rules, C = 40, ROAD = 38, Q = 76, BAY = Math.round(120 * SY + 31 * SX + 4), AVE = 64, TOP = Q + BAY + AVE, KEY = 'loading-zone-1',
         BOARD = 'loading-zone-scores';
 // Made-up venues that send people to the curb. A game's venue also decides its levels.
     const VENUES = [
@@ -129,8 +129,8 @@
     }
 
 // ---------- geometry ----------
-// A narrower board shows bigger vehicles on a phone. Below 560, vehicles turning into a space brush the next one too much.
-    const W = () => Math.max(level.cols * C + 2 * ROAD, SMALL_SCREEN.matches ? 560 : 660), H = () => TOP + level.rows * C + ROAD;
+// 560 is room for five loading spaces and a pop-up space, however small the lot is. A wider board would shrink sooner in a narrow window.
+    const W = () => Math.max(level.cols * C + 2 * ROAD, 560), H = () => TOP + level.rows * C + ROAD;
     const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2;
     const pitch = () => Math.min(88, (W() - 24 - (BAY - 9) * SX / SY) / s.bays.length);
     const bayX = k => W() / 2 + (k - (s.bays.length - 1) / 2) * pitch();
@@ -596,22 +596,29 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         };
     }
 
-// Straight out to the ring road, around it to the avenue, then into the bay.
+// Straight out to the ring road, around it to the avenue, then into the bay. A vehicle coming from the right turns back on
+// itself, so it starts early and straightens out in the space; one coming straight up turns low. Otherwise they clip the
+// vehicles beside the space.
+    const EARLY_TURN = 36, LOW_TURN = 10, STRAIGHT = 60; // px; the last is how much of the way in is straight
     function route(v, bay) {
-        const [cx, cy] = home(v), L = LX() - ROAD / 2, Rr = LX() + level.cols * C + ROAD / 2, B = H() - ROAD / 2,
+        const [cx, cy] = home(v), L = LX() - ROAD / 2, Rr = LX() + level.cols * C + ROAD / 2, B = H() - ROAD / 2, UP = LANE + LOW_TURN,
             dx = R.DX[v.a], dy = R.DY[v.a], [bx, by] = berth(bay, v.len);
-        const t = Math.min(dx > .1 ? (Rr - cx) / dx : dx < -.1 ? (L - cx) / dx : 1e9, dy > .1 ? (B - cy) / dy : dy < -.1 ? (LANE - cy) / dy : 1e9),
-            x = cx + dx * t, y = cy + dy * t, ex = bx - (LANE - by) * SX / SY;
+        const t = Math.min(dx > .1 ? (Rr - cx) / dx : dx < -.1 ? (L - cx) / dx : 1e9, dy > .1 ? (B - cy) / dy : dy < -.1 ? (UP - cy) / dy : 1e9),
+            x = cx + dx * t, y = cy + dy * t, into = y0 => bx - (y0 - by) * SX / SY;
         const p = [[cx, cy], [x, y]];
-        if (y > LANE + 1) {
+        if (y > UP + 1) {
             let side = x;
             if (y > B - 1 && x > L + 1 && x < Rr - 1) {
-                side = dx > .1 ? Rr : dx < -.1 ? L : x + ex < L + Rr ? L : Rr;
+                side = dx > .1 ? Rr : dx < -.1 ? L : x + into(LANE) < L + Rr ? L : Rr;
                 p.push([side, B]);
             }
             p.push([side, LANE]);
         }
-        p.push([ex, LANE], [bx, by]);
+        const [fx, fy] = p.at(-1), ex = into(fy);
+        if (fx > ex)
+            p.push([Math.min(fx, ex + EARLY_TURN), fy], [bx - STRAIGHT * SX, by + STRAIGHT * SY], [bx, by]);
+        else
+            p.push([ex, fy], [bx, by]);
         return p.filter((q, i) => !i || Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > 2);
     }
 

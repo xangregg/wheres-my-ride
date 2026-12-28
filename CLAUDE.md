@@ -27,7 +27,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | The Gridlock box sits above the lot and ignores the first half second | In the middle, it hid the lot while asking for a decision, and stray clicks could spend coins |
 | Sizes 1x2, 1x2.5 and 1x3 with 4, 6 and 8 seats | 1x2, 1x3 and 1x4 packed less interestingly and needed bigger bays |
 | Angled bays at full vehicle size | Vehicles used to shrink to fit; parallel bays would be wider than the lot |
-| Everything above the lot is as short as traffic allows (`Q`, `BAY`, `AVE`, `ROAD`) | It makes the lot about 8% bigger on a desktop. In tests, a road a few px narrower, or spaces at 38 or 32 degrees instead of 45, made vehicles hit their neighbors when turning in |
+| Everything above the lot is as short as traffic allows (`Q`, `BAY`, `AVE`, `ROAD`) | It makes the lot about 8% bigger on a desktop. For the same reason, the board is only as wide as the loading spaces need (560), so it shrinks later in a narrow window. In tests, a road a few px narrower, or spaces at 38 or 32 degrees instead of 45, made vehicles hit their neighbors when turning in |
 | Decks hide what is under them | Hidden information, like stacked tiles in Shanghai. It takes away certainty on purpose; power-ups are the answer to it |
 | No undo, and a restart costs 10 coins with no refund | Undo removed the tension, and refunds let you use power-ups and then restart for free |
 | No bonuses for skipping power-ups or restarts | You already pay for both |
@@ -61,7 +61,7 @@ Color shuffle always leaves a winnable position. Airlift, color swap, valet and 
 - A trip that ends in a hold is marked `stops`, and still counts as an obstacle when it ends.
 - Holding places are never on the avenue, which departing vehicles need.
 
-A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 15 px for a frame or two, and one turning into a bay may brush its neighbor by about 4 px. Both are accepted, and the browser test allows for them.
+A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 15 px for a frame or two, and one turning into a bay may brush its neighbor by up to about 6 px. `route` shapes the turns to keep it that low (`EARLY_TURN`, `LOW_TURN`); the traffic test samples frames, so a layout that only just fits can pass by luck. Repeat it when changing sizes. Both are accepted, and the browser test allows for them.
 
 **Blocking.** Overlaps thinner than `GRAZE` don't block. It was set by looking at real cases: much higher, and vehicles that clearly stick into a row stop blocking; much lower, and hairline contacts block. The hover beam is drawn at the width that has to be clear, so keep the two in step.
 
