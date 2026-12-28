@@ -1441,28 +1441,27 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const tries = r => r.restarts ?? Infinity;                // not counted in early games, which rank behind the ones that say
     const ranked = list => list.slice().sort((a, b) => b.level - a.level || (tries(a) === tries(b) ? 0 : tries(a) - tries(b)) || b.ppl - a.ppl || b.date - a.date);
 
+// The high scores, with the form for the next game. Shown between games only.
     function board() {
         setPick('');
         const best = ranked(scores);
         const top = list => list.length > 1 && list[0].date === save.ended,
             same = best.filter(r => modeOf(r) === save.mode);
-        const title = !scores.length && save.ended ? 'New game' : top(best) ? 'New high score!' : top(same) ? `New best on ${MODES[save.mode][0]}!` : 'High scores';
+        const title = !scores.length ? 'New game' : top(best) ? 'New high score!' : top(same) ? `New best on ${MODES[save.mode][0]}!` : 'High scores';
         const list = best.filter(r => only === 'all' || modeOf(r) === only),
             mine = list.findIndex(r => r.date === save.ended);
         const row = (r, k) => `<tr class="${k === mine ? 'mine' : ''}"><td>${k + 1}</td><td><b>${new Date(r.date).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small>${save.ended ? `<button type="button" class="again" title="Play this venue again">${esc(r.name)}</button>` : `<small>${esc(r.name)}</small>`}</td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td></tr>`;
+        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small><button type="button" class="again" title="Play this venue again">${esc(r.name)}</button></td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const tabs = [['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${t}</button>`).join('');
-        const table = !scores.length ? (save.ended ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>' : '<p>No finished games yet. End a game to put it on the board.</p>')
+        const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
             : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
-        panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
-            ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
-<label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`
-            : '<button class="big" id="bk">Keep playing</button>'), true);
+        panel(`<h2 id="bt">${title}</h2>${table}<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
+<label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
         const me = $('box').querySelector('.mine');
         if (me)
             me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
@@ -1473,27 +1472,23 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 $('box').querySelector(`[data-only=${only}]`).focus();
             };
         });
-        if (save.ended)
-            $('box').querySelectorAll('tbody tr').forEach((tr, k) => {     // click a score to play its venue again
-                tr.onclick = () => {
-                    const n = $('nn');
-                    n.value = (k < 10 ? list[k] : list[mine]).name;
-                    $('nf').querySelector('.big').scrollIntoView({
-                        block: 'nearest',
-                        behavior: calm.matches ? 'auto' : 'smooth'
-                    });
-                    n.classList.remove('set');
-                    void n.offsetWidth;
-                    n.classList.add('set');
-                };
-            });
-        if (save.ended)
-            $('nf').onsubmit = e => {
-                e.preventDefault();
-                newGame($('nn').value.trim() || venue(), new FormData($('nf')).get('mode'));
+        $('box').querySelectorAll('tbody tr').forEach((tr, k) => {     // click a score to play its venue again
+            tr.onclick = () => {
+                const n = $('nn');
+                n.value = (k < 10 ? list[k] : list[mine]).name;
+                $('nf').querySelector('.big').scrollIntoView({
+                    block: 'nearest',
+                    behavior: calm.matches ? 'auto' : 'smooth'
+                });
+                n.classList.remove('set');
+                void n.offsetWidth;
+                n.classList.add('set');
             };
-        else
-            $('bk').onclick = closePanel;
+        });
+        $('nf').onsubmit = e => {
+            e.preventDefault();
+            newGame($('nn').value.trim() || venue(), new FormData($('nf')).get('mode'));
+        };
     }
 
     const served = () => save.ppl + s.q - (s.aside?.n || 0);          // finished levels plus everyone aboard in this one
@@ -1744,10 +1739,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
         }
     });
-    $('scores2').onclick = $('scores').onclick = () => {
-        if (!$('box').dataset.panel || $('over').hidden)
-            board();
-    };
     $('achs').onclick = () => {
         if (!$('box').dataset.panel || $('over').hidden || save.ended)
             achievements();
