@@ -38,11 +38,12 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
 | Levels grow twice as fast as they first did (`RAMP`) | In simulations, a good player hardly ever lost before level 10. Now trouble starts around level 5, and levels 1 to 3 are still gentle |
-| Power-ups appear between levels 2 and 7 (`UNLOCK`), and stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
+| Paid spaces open at level 2 (`PAID_FROM`), and power-ups appear between levels 3 and 7 (`UNLOCK`). They stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |
 | Valet moves a vehicle up or back within the lot | An idea that replaced Hint: it lets the player rearrange the lot instead of bending the rules |
-| Prices follow how often a power-up saves a just-lost game, and how much skill that takes | In simulations the pop-up space saved 94% with no skill, so it went up to 50. Airlift (82%), swap (72%) and Valet (38%) need the right vehicle, so they went down. A 5-coin restart made every power-up look like a bad deal |
+| Prices follow how often a power-up saves a just-lost game, and how much skill that takes | In simulations the pop-up space (now the paid spaces) saved 94% with no skill, so it went up to 50. Airlift (82%), swap (72%) and Valet (38%) need the right vehicle, so they went down. A 5-coin restart made every power-up look like a bad deal |
 | No hints | A 10-coin Hint showed one winning move. By the time you wanted it, the level was usually lost already |
-| Pop-up space (one use) | A permanent extra space was removed; it bought an easier level |
+| Six spaces on every board, and the ones that aren't free cost 50 (and 75 on Hard) per vehicle (`SPACE_PRICE`) | A permanent extra space was removed; it bought an easier level. Then came a pop-up space, bought for 50 and closed after one use, but the layout shifted, and it tempted players to fill it with a bus to get their money's worth. In simulations a flat 50 plays the same as the pop-up did on Medium, and a bit easier on Hard for good players, because two can be in use. Prices by size made small vehicles the obvious choice, and a fee per move would be a ticking meter |
+| A paid space takes a second click on the same vehicle, not within half a second (`confirmed`) | A click on a vehicle was always free before, and fast players click far ahead |
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
 | Messages are pills in the bottom-left corner | A line below the board took space and was easy to miss. There is no message for an ordinary blocked vehicle: the bump and flash say it |
@@ -54,7 +55,7 @@ Color shuffle always leaves a winnable position. Airlift, color swap, valet and 
 
 ## How it works
 
-**State.** `level` stays as it was made, except that a valet move replaces it with a copy that has one vehicle somewhere else (`R.place`). `at` records those positions, and is saved with the game. `s` is the state of play: `out` (sent vehicles), `colors`, `bays`, `q` (next rider), `temp` and `aside`. A bay is `null` when free, `{v, n}` when occupied, and `0` when a pop-up space has closed. Use `=== null` to test for a free bay.
+**State.** `level` stays as it was made, except that a valet move replaces it with a copy that has one vehicle somewhere else (`R.place`). `at` records those positions, and is saved with the game. `s` is the state of play: `out` (sent vehicles), `colors`, `bays`, `q` (next rider) and `aside`. A bay is `null` when empty and `{v, n}` when occupied. The first `level.bays` are free to use, and the `level.paid` after them cost coins. `R.stuck` means no free space is left; the solver and the shuffle never count on paid ones. Whether the player can go on is `jammed` in `ui.js`, because it depends on coins: anything that spends coins without redrawing has to call `catchUp`.
 
 **Rules first, animation second.** A click calls `R.send`, which settles everything at once and returns a log. `ui.js` plays the log back: `s.q` is the rules' place in line and `seen` is the place on screen. Clicks are judged by `s`, so a player can click far ahead of the animation. Don't make input wait for animation.
 

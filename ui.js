@@ -15,10 +15,14 @@
             ['Casino', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {temp: 50, hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20, restart: 10};
+    const PRICE = {hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20, restart: 10};
     const POWERS = Object.keys(PRICE).filter(k => k !== 'restart');
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
-    const UNLOCK = {temp: 2, hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
+    const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
+// Every board has the same spaces. The ones that aren't free cost coins each time a vehicle parks there, and open at a level of their own.
+    const SPACES = 6;
+    const SPACE_PRICE = [50, 75];      // coins, for the first paid space and the second
+    const PAID_FROM = 2;               // level
 // Blue and purple differ in lightness as well as hue, so that red-green color-blind players can tell them apart.
     const COLORS = [
         ['red', '#e8402a', '#fff'], ['blue', '#2b7de0', '#fff'], ['yellow', '#ffcf33', '#3a2c00'], ['green', '#2fa35a', '#fff'],
@@ -27,7 +31,7 @@
     const HAIR = ['#3b2a20', '#4a2f1e', '#1f1b1b', '#2c2320', '#5a3a26', '#33291f'];
     const KIND = {2: 'car', 2.5: 'van', 3: 'bus'},
         WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
-// Name, loading spaces, coins to start with. The choice holds for a whole game.
+// Name, free loading spaces, coins to start with. The choice holds for a whole game.
     const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
 // Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
@@ -88,6 +92,7 @@
     let pick = '';
     let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
     let armed = '';                    // the small button that was tapped once and is waiting for a second tap
+    let asked = null;                  // {i, t}: the vehicle that was offered a paid space, and when
     let at = {};                       // where a valet has put vehicles in this level: index to [x, y]
 
     const store = () => {
@@ -140,11 +145,11 @@
     }
 
 // ---------- geometry ----------
-// 560 is room for five loading spaces and a pop-up space, however small the lot is. A wider board would shrink sooner in a narrow window.
+// 560 is room for the loading spaces, however small the lot is. A wider board would shrink sooner in a narrow window.
     const W = () => Math.max(level.cols * C + 2 * ROAD, 560), H = () => TOP + level.rows * C + ROAD;
     const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2;
-    const pitch = () => Math.min(88, (W() - 24 - (BAY - 9) * SX / SY) / s.bays.length);
-    const bayX = k => W() / 2 + (k - (s.bays.length - 1) / 2) * pitch();
+    const pitch = () => Math.min(88, (W() - 24 - (BAY - 9) * SX / SY) / SPACES);
+    const bayX = k => W() / 2 + (k - (SPACES - 1) / 2) * pitch();
 // Parked at a slant, nose to the curb, whatever the length.
     const berth = (k, len) => {
         const d = (3 - len) * C / 2;
@@ -358,6 +363,7 @@
 // Draw everything from the current state and drop any running animation.
     function render() {
         epoch++;
+        asked = null;
         shuffling = false;
         laneOf = -1;
         chain = Promise.resolve();
@@ -381,7 +387,8 @@
                 grid += `M${lx + x * C - 3} ${TOP + y * C}h6m-3-3v6`;
         const y0 = Q + 5, y1 = Q + BAY - 4, rise = (y1 - y0) / 2, sl = rise * SX / SY, bays = s.bays.map((_, k) => {
             const x = bayX(k);
-            return `<path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}H${x + pw + sl}L${x + pw - sl} ${y1}z" fill="${k === s.temp ? '#ff8a1f33' : '#ffffff16'}"/><path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}M${x + pw - sl} ${y1}L${x + pw + sl} ${y0}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>${k === s.temp ? `<path d="M${x - pw - sl + 5} ${y1 - 1}L${x - pw + sl + 5} ${y0 + 1}M${x + pw - sl - 5} ${y1 - 1}L${x + pw + sl - 5} ${y0 + 1}" stroke="#ff8a1f" stroke-width="4" stroke-dasharray="9 7"/><g id="cones" class="${s.bays[k] === 0 ? 'on' : ''}">${[-.62, 0, .62].map(t => cone(x + t * sl, BAYY - t * rise)).join('')}</g>` : ''}`;
+            const fee = SPACE_PRICE[k - level.bays], closed = fee && !paidOpen();
+            return `<path ${fee ? `class="fee" data-bay="${k}"` : ''} d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}H${x + pw + sl}L${x + pw - sl} ${y1}z" fill="${fee && !closed ? '#ffc62e2b' : '#ffffff16'}"/><path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}M${x + pw - sl} ${y1}L${x + pw + sl} ${y0}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>${closed ? cone(x, BAYY) : fee ? `<g transform="translate(${x} ${BAYY}) rotate(${-SLANT})"><circle cx="-16" r="8" fill="#ffc62e" stroke="#d99400" stroke-width="3"/><text x="-2" y="8" font-size="23" fill="var(--mark)">${fee}</text></g>` : ''}`;
         }).join('');
         svg.innerHTML = `<defs><clipPath id="pc"><rect width="${PILL}" height="24" rx="12"/></clipPath><clipPath id="cp"><rect width="${w}" height="${h}" rx="${SMALL_SCREEN.matches ? 0 : 18}"/></clipPath></defs><g clip-path="url(#cp)">
 <rect width="${w}" height="${h}" fill="var(--road)"/><rect width="${w}" height="${Q}" fill="var(--walk)"/><path d="M0 ${Q}H${w}" stroke="#ffc62e" stroke-width="5"/>
@@ -767,8 +774,6 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                             l.done();
                             beep(330, .16);
                             setTimeout(() => beep(440, .2), 90);
-                            if (l.closes)
-                                wait(500).then(() => svg.querySelector('#cones')?.classList.add('on'));
                         };
                         return travel(t).then(() => c.remove());
                     }));
@@ -837,16 +842,38 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function settle() {
         if (R.won(level, s))
             return win();
-        if (R.stuck(level, s)) {
+        if (jammed()) {
             beep(140, .3, 'square', .04);
             return stuckBox();
         }
+        if (R.stuck(level, s) && !asked)
+            say(`The free spaces are full. The next one costs ${spacePrice()} coins.`, 'tip');
     }
 
 // Drawing the board again drops the animation that would have ended the level, so check for the end here instead.
     function catchUp() {
-        if ($('over').hidden && !vis && (R.won(level, s) || R.stuck(level, s)))
+        if ($('over').hidden && !vis && (R.won(level, s) || jammed()))
             settle();
+    }
+
+// ---------- paid spaces ----------
+    const paidOpen = () => Math.max(save.max, farthest()) >= PAID_FROM;
+    const spacePrice = (t = s) => paidOpen() ? SPACE_PRICE[R.paidSpace(level, t) - level.bays] ?? 0 : 0;     // of the next space, or 0 if it is free or there is none
+
+// Gridlock: no free space is left, nor a paid one that the player has the coins for.
+    const jammed = (t = s, coins = save.coins) => R.stuck(level, t) && !(spacePrice(t) && coins >= spacePrice(t));
+    const full = () => say(spacePrice() ? `The next space costs ${spacePrice()} coins.` : 'Every loading space is taken.');
+
+// Any click can send a vehicle, and fast players click far ahead, so a paid space takes a second click on the same
+// vehicle. One that comes at once is a double-click, and doesn't count.
+    function confirmed(i, cost, lift) {
+        if (asked?.i === i)
+            return performance.now() - asked.t >= EARLY;
+        asked = {i, t: performance.now()};
+        svg.querySelector(`.fee[data-bay="${R.paidSpace(level, s)}"]`).classList.add('asked');
+        $('say').replaceChildren();                  // the tip about the price would only repeat it
+        say(`${lift ? 'The airlift and the space cost' : 'Parking there costs'} ${cost} coins. ${TAP} again to pay.`, 'ask');
+        return false;
     }
 
 // ---------- moves ----------
@@ -868,8 +895,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return pickSwap(i);
         if (pick === 'valet')
             return pickValet(i);
-        if (!s.bays.includes(null))
-            return say('Every loading space is taken.');
+        if (jammed())
+            return full();
         if (pick === 'lift' && !liftable(i))
             return say(b < 0 ? `That ${name} can drive out by itself.` : `That ${name} is partly under the deck.`);
         if (b >= 0 && pick !== 'lift') {
@@ -885,14 +912,18 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 say(`Something under the deck is blocking that ${name}.`);   // otherwise the bump and the flash say it
             return;
         }
-        const lift = pick === 'lift';
-        if (lift && !afford('lift'))
-            return;   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
+        const lift = pick === 'lift', fee = spacePrice(), cost = fee + (lift ? PRICE.lift : 0);
+        if (save.coins < cost)
+            return say(`You need ${cost} coins for that.`);   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
+        if (fee && !confirmed(i, cost, lift))
+            return;
         moved = true;
-        if (lift) {
+        if (lift)
             pay('lift');
+        if (fee)
+            pay('space', fee);
+        if (lift || fee)
             setPick('');
-        }
         const log = [], base = s.aside?.base, up = level.vehicles[i].up,
             mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length,
             waited = R.noOtherMove(level, s, i);
@@ -921,8 +952,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
 
-    function pay(k) {                  // k: a power-up, or 'restart'
-        save.coins -= PRICE[k];
+    function pay(k, price = PRICE[k]) {                  // k: a power-up, 'space' or 'restart'
+        save.coins -= price;
         save.spoiled = moved = true;   // moved: there is something to restart
         save.used[k] = 1;
         if (powersUsed() === POWERS.length)
@@ -947,6 +978,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function setPick(kind, one = -1) {
         answered();
         armed = '';
+        asked = null;
+        svg.querySelector('.asked')?.classList.remove('asked');
         pick = kind;
         first = one;
         for (const k of ['lift', 'swap', 'valet'])
@@ -1041,6 +1074,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             shuffling = false;
             markNext();
             say('Colors swapped.');
+            catchUp();                               // the coins for the next space may be gone
         });
     }
 
@@ -1062,24 +1096,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return false;
     }
 
-    function temp() {
-        if (R.won(level, s) || !R.tempReady(s) || !afford('temp'))
-            return;
-        setPick('');
-        pay('temp');
-        R.openTemp(s);
-        hide();
-        render();
-        say('Pop-up space open. It closes after one vehicle uses it.');
-        beep(620, .15);
-        store();
-    }
-
 // Send the group at the front to the waiting area. Their ride picks them up there when it comes.
     const holdHelps = () => {
         const t = R.copy(s);
         R.setAside(level, t);
-        return !R.stuck(level, t);
+        return !jammed(t, save.coins - PRICE.hold);
     };
 
     function hold() {
@@ -1102,8 +1123,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function shuffle() {
-        if (!s.bays.includes(null))
-            return say('Open a space first: a shuffle can’t help while they’re all taken.');
+        if (R.stuck(level, s))
+            return say('A shuffle can’t help while the free spaces are all taken.');
         if (!afford('shuffle'))
             return;
         const t = R.recolor(level, s, Math.random);
@@ -1132,6 +1153,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         say(peek ? 'Looking through the deck.' : '');
         hud();
         store();
+        catchUp();                                   // the coins for the next space may be gone
     }
 
     function paint(i, c) {
@@ -1184,6 +1206,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function tip(n) {
         if (n === 1)
             return `${TAP} a vehicle that has a clear way out. Match the front of the line.`;
+        if (n === PAID_FROM && farthest() < n)
+            return 'New: a paid space, for when the free ones are full.';
         if (n === 4)
             return 'New: a parking deck. Drive everything off it to see what’s underneath.';
         if (level.night)
@@ -1199,17 +1223,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('lv').textContent = `Level ${save.n}`;
         $('gname').textContent = `${save.name}, ${MODES[save.mode][0].toLowerCase()}`;
         $('restart').disabled = save.ended || !moved || save.coins < PRICE.restart;
-        const poor = k => save.coins < PRICE[k], ready = R.tempReady(s);
+        const poor = k => save.coins < PRICE[k];
         for (const k in UNLOCK)
             $(k).hidden = !unlocked(k);
-        $('temp').disabled = !ready || poor('temp');
         $('shuffle').disabled = poor('shuffle');
         $('hold').disabled = poor('hold') || !!s.aside || !R.group(level, s);
         $('holdn').textContent = s.aside ? 'In use' : 'Set the front group aside';
         $('lift').disabled = poor('lift') && pick !== 'lift';
         $('swap').disabled = poor('swap') && pick !== 'swap';
         $('valet').disabled = poor('valet') && pick !== 'valet';
-        $('tempn').textContent = ready ? 'Closes after one use' : 'Open now';
         const decks = level.decks.some((_, k) => R.deckBusy(level, s, k));
         $('peek').hidden = !level.decks.length;
         $('peek').disabled = !decks || !paid && poor('peek');
@@ -1227,8 +1249,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
 // The small buttons for phones copy the full ones below them: just the picture and the price.
-    const QUICK = ['restart', 'temp', 'hold', 'swap', 'shuffle', 'lift', 'valet', 'peek'];
-    const AT_ONCE = ['temp', 'hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
+    const QUICK = ['restart', 'hold', 'swap', 'shuffle', 'lift', 'valet', 'peek'];
+    const AT_ONCE = ['hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
     function mirror() {
         for (const k of QUICK) {
             const b = $('quick').querySelector(`[data-for=${k}]`), full = $(k);
@@ -1424,7 +1446,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
-            ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
+            ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`
             : '<button class="big" id="bk">Keep playing</button><button class="alt" id="be">End this game</button>'), true);
         $('box').querySelectorAll('[data-only]').forEach(b => {
@@ -1502,22 +1524,20 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function stuckBox() {
-        const brief = unlocked('temp') && R.tempReady(s), need = COLORS[level.queue[s.q]][0];
-        show(`<h2 id="bt">Gridlock</h2><p>Every space is taken and the next person needs a ${need} ride.</p><div class="choices">${brief ? `<button class="alt" id="st" ${save.coins < PRICE.temp ? 'disabled' : ''}>Pop-up space for ${PRICE.temp} coins</button>` : ''}${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button></div>`);
+        const fee = spacePrice(), need = COLORS[level.queue[s.q]][0];
+        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices">${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button></div>`);
         aboveLot();
         settleIn();
         $('box').focus({preventScroll: true});      // not on a button: Enter would spend coins
         $('se').onclick = askEnd;
         $('sr').onclick = restart;
-        if (brief)
-            $('st').onclick = temp;
         if ($('sh'))
             $('sh').onclick = hold;
     }
 
     function load(n, game, keep = false) {
         save.n = n;
-        level = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1]);
+        level = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1], SPACES - MODES[save.mode][1]);
         moved = false;
         paid = keep;
         peek = keep && peek;
@@ -1525,6 +1545,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         at = {};
         if (game?.gen === R.GEN && game.n === n && game.s?.out?.length === level.vehicles.length)
             ({s, moved = false, peek = false, paid = false, at = {}} = game);
+        while (s.bays.length < SPACES)
+            s.bays.push(null);       // saved when a board had fewer
         if (Object.keys(at).length)
             level = R.place(level, at);
         setPick('');
@@ -1653,15 +1675,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!$('box').dataset.panel)
             askRestart();
     };
-    $('temp').onclick = idle(temp);
     $('shuffle').onclick = idle(shuffle);
     $('hold').onclick = idle(hold);
     $('peek').onclick = idle(look);
     $('lift').onclick = idle(() => {
         if (pick === 'lift')
             setPick('');
-        else if (!s.bays.includes(null))
-            say('Every loading space is taken.');
+        else if (jammed())
+            full();
         else if (!level.vehicles.some((_, i) => liftable(i)))
             say('Nothing here needs an airlift.');
         else if (afford('lift')) {
@@ -1672,8 +1693,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     $('swap').onclick = idle(() => {
         if (pick === 'swap')
             setPick('');
-        else if (!s.bays.includes(null))
-            say('Every loading space is taken.');
+        else if (jammed())
+            full();
         else if (afford('swap')) {
             setPick('swap');
             if (document.querySelector('.can'))
@@ -1687,8 +1708,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     $('valet').onclick = idle(() => {
         if (pick === 'valet')
             setPick('');
-        else if (!s.bays.includes(null))
-            say('Every loading space is taken.');
+        else if (jammed())
+            full();
         else if (!R.won(level, s) && afford('valet')) {
             setPick('valet');
             if (document.querySelector('.can'))
@@ -1732,6 +1753,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             delete from.done;
             if (from.mode === 'easy' && !from.ended)
                 from.coins += 100;
+        }
+        const old = from?.game?.s;
+        if (old && 'temp' in old) {                  // before paid spaces: a pop-up space, which was 0 when closed
+            if (old.bays[old.temp] === null)
+                from.coins += 50;    // paid for but not used
+            old.bays = old.bays.map(b => b || null);
+            delete old.temp;
         }
         if (from) {
             delete from.rate;

@@ -124,17 +124,16 @@
 
     const deckBusy = (level, s, d) => level.vehicles.some((v, i) => v.up === d && !s.out[i]);
 
-// Each loading space holds null (free), {v, n} (vehicle and passengers aboard) or 0 (closed).
+// Each loading space holds null (empty) or {v, n} (vehicle and passengers aboard). The first level.bays spaces are free
+// to use. The level.paid after them cost coins, which is up to the caller: here they only fill last.
 // s.aside is the group in the waiting area: {c: color, n: people left, from: first of them in the queue, base: where the group began}, or null.
 // s.early counts the vehicles called early by choice (see isEarly), and s.feats marks achievements that will pay if the level is won.
-// s.temp is the index of the temporary space, or -1. It closes once a vehicle has left it.
     function start(level) {
         return {
             out: level.vehicles.map(() => 0),
             colors: level.colors.slice(),
-            bays: Array(level.bays).fill(null),
+            bays: Array(level.bays + (level.paid || 0)).fill(null),
             q: 0,
-            temp: -1,
             aside: null,
             early: 0,
             feats: {}
@@ -146,7 +145,6 @@
         colors: s.colors.slice(),
         bays: s.bays.map(b => b && {...b}),
         q: s.q,
-        temp: s.temp ?? -1,
         aside: s.aside ? {...s.aside} : null,
         early: s.early || 0,
         feats: {...s.feats}
@@ -267,10 +265,9 @@
             if (log)
                 log.push({t: 'board', bay: k, v: b.v, n: b.n, q, aside});
             if (b.n === SEATS[level.vehicles[b.v].len]) {
-                const closes = k === s.temp;
-                s.bays[k] = closes ? 0 : null;
+                s.bays[k] = null;
                 if (log)
-                    log.push({t: 'leave', bay: k, v: b.v, closes});
+                    log.push({t: 'leave', bay: k, v: b.v});
             }
         }
     }
@@ -296,11 +293,9 @@
         return n;
     }
 
-// Move vehicle i to a loading space. Changes s; returns the space or -1.
+// Move vehicle i to the first empty loading space, even a paid one. Changes s; returns the space or -1.
     function send(level, s, i, log, lift) {
-        let bay = s.bays.findIndex((b, k) => b === null && k !== s.temp);   // save the temporary space for last
-        if (bay < 0)
-            bay = s.bays.indexOf(null);
+        const bay = s.bays.indexOf(null);
         if (s.out[i] || bay < 0 || (!lift && blocker(level, s, i) >= 0))
             return -1;
         s.out[i] = 1;
@@ -309,16 +304,18 @@
         return bay;
     }
 
-    const tempReady = s => !(s.temp >= 0) || s.bays[s.temp] === 0;      // can one be opened now?
-    function openTemp(s) {
-        if (s.temp >= 0)
-            s.bays[s.temp] = null;
-        else
-            s.temp = s.bays.push(null) - 1;
+// The paid space the next vehicle would take, or -1 when a free one is empty or everything is taken.
+    function paidSpace(level, s) {
+        const k = s.bays.indexOf(null);
+        return k >= level.bays ? k : -1;
     }
 
     const won = (level, s) => s.q === level.queue.length && !s.aside;
-    const stuck = (level, s) => !won(level, s) && !s.bays.includes(null);
+// Out of free spaces. The solver and the shuffle never count on the paid ones.
+    function stuck(level, s) {
+        const k = s.bays.indexOf(null);
+        return (k < 0 || k >= level.bays) && !won(level, s);
+    }
 
 // Depth-first search. Returns {moves} , {moves:null} when proved lost, or {unknown:true} at the limit.
     function solve(level, s0, limit = 20000) {
@@ -329,7 +326,7 @@
                 return [];
             if (stuck(level, s))
                 return null;
-            const key = s.out.join('') + s.bays.map((b, k) => (k === s.temp ? '*' : '') + (b ? b.v + ':' + b.n : b)).sort().join() + (s.aside ? s.q + '/' + s.aside.n : '');
+            const key = s.out.join('') + s.bays.map((b, k) => (b && k >= level.bays ? '*' : '') + (b ? b.v + ':' + b.n : b)).sort().join() + (s.aside ? s.q + '/' + s.aside.n : '');
             if (seen.has(key))
                 return null;
             seen.add(key);
@@ -571,7 +568,7 @@
         return h >>> 0;
     }
 
-    function makeLevel(n, seed = 0, bays = 4) {
+    function makeLevel(n, seed = 0, bays = 4, paid = 0) {
         const r = rng((n * 7919 + 17) ^ seed), o = settings(n);
         let best = null;
         let gap = 9;
@@ -591,6 +588,7 @@
         best.n = n;
         best.night = o.night;
         best.bays = bays;                    // built to be winnable with 4, so more spaces only make it easier
+        best.paid = paid;
         // Levels are built with strict blocking, then played with near misses forgiven. That only removes
         // blockers, so the answer found above still works.
         return link(best, GRAZE);
@@ -653,8 +651,7 @@
         send,
         group,
         setAside,
-        tempReady,
-        openTemp,
+        paidSpace,
         won,
         stuck,
         solve,

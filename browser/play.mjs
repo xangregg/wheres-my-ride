@@ -84,15 +84,15 @@ const checks = {
             assert.match(await said(tab), /^New: /);
             await tab.context().close();
         }
-        assert.deepEqual(seen, [2, 4, 7, 8]);          // level 5 and 7 have a deck, so Peek is there too
+        assert.deepEqual(seen, [1, 3, 6, 7]);          // level 5 and 7 have a deck, so Peek is there too
         const tab = await open({n: 1}, {scores: [{date: 1, name: 'x', mode: 'easy', level: 7, ppl: 1, coins: 1}]});
-        assert.equal(await powers(tab), 'hold lift restart shuffle swap temp valet');
+        assert.equal(await powers(tab), 'hold lift restart shuffle swap valet');
         return tab;
     },
 
     async 'each power-up charges the price on its button, and is off when that is one coin too much'() {
         let tab;
-        for (const id of ['temp', 'hold', 'swap', 'shuffle', 'lift', 'valet', 'peek', 'restart']) {
+        for (const id of ['hold', 'swap', 'shuffle', 'lift', 'valet', 'peek', 'restart']) {
             tab = await open({n: 11});
             const price = Number(await tab.innerText(`#${id} .price`));
             await use(tab, id);
@@ -107,14 +107,14 @@ const checks = {
     },
 
     async 'Full service pays once every power-up has been used, over several levels, and a restart is not one'() {
-        const others = {temp: 1, hold: 1, swap: 1, shuffle: 1, lift: 1};
+        const others = {hold: 1, swap: 1, shuffle: 1, lift: 1};
         const tab = await open({n: 11, used: others});
         await use(tab, 'restart');
         await use(tab, 'valet');
         assert.equal(await coins(tab), 500 - 10 - 20);
         await reload(tab);
         await tab.click('summary');
-        assert.match(await tab.textContent('#ach'), /Use all 7 power-ups \(6 so far\)/);
+        assert.match(await tab.textContent('#ach'), /Use all 6 power-ups \(5 so far\)/);
         await tab.click('#peek');
         assert.equal(await coins(tab), 470 - 20 + 50);
         assert.equal((await saved(tab)).ach.all, 1);
@@ -122,8 +122,8 @@ const checks = {
 
         // A game saved before this was counted.
         const old = await open({n: 11, used: undefined});
-        await use(old, 'temp');
-        assert.deepEqual((await saved(old)).used, {temp: 1});
+        await use(old, 'hold');
+        assert.deepEqual((await saved(old)).used, {hold: 1});
         assert.deepEqual(old.errors, []);
         return tab;
     },
@@ -320,14 +320,82 @@ const checks = {
         return tab;
     },
 
-    async 'a pop-up space is not sold once the level is won'() {
-        const tab = await open({n: 2});
-        await rush(tab, 'win');
-        const before = await coins(tab);
-        await click(tab, '#temp');
-        assert.equal(await coins(tab), before);
-        await tab.waitForSelector('#go', {timeout: END_WAIT});
+    async 'a paid space takes a second click, and a double-click is not one'() {
+        const tab = await open({n: 6, mode: 'hard', coins: 200, run: 3, ach: {pair: 1}}), veh = i => `.veh[data-i="${i}"]`;
+        const free = async () => {        // the ones no one in front is waiting for, so they stay in their space
+            const {s} = (await saved(tab)).game;
+            return tab.evaluate(s => {
+                const level = Rules.makeLevel(6, 0, 4, 2);
+                return Rules.freeList(level, s).filter(i => s.colors[i] !== level.queue[s.q]);
+            }, s);
+        };
+        assert.equal(await tab.locator('.fee').count(), 2);
+        await rush(tab, 'jam');
+        assert.equal(await coins(tab), 200);
+        for (const left of [150, 75]) {              // 50 for the first paid space, 75 for the second
+            const [i, j] = await free();
+            const before = await coins(tab);
+            await click(tab, veh(i));
+            await click(tab, veh(i));
+            assert.equal(await coins(tab), before, 'double-click');
+            assert.match(await said(tab), new RegExp(`costs ${before - left} coins`));
+            await tab.waitForTimeout(600);
+            await click(tab, veh(j));                // another vehicle asks again
+            assert.equal(await coins(tab), before, 'another vehicle');
+            await tab.waitForTimeout(600);
+            await click(tab, veh(j));
+            assert.equal(await coins(tab), left);
+            assert.equal(await tab.locator('.asked').count(), 0);
+        }
+        assert.equal((await saved(tab)).spoiled, true);
+        await tab.waitForSelector('#sr', {timeout: END_WAIT});       // all 6 are taken
+        assert.match(await tab.textContent('#box'), /Every space is taken/);
         return tab;
+    },
+
+    async 'spending the coins for the next space on something else is gridlock'() {
+        const tab = await open({n: 11, coins: 60, ach: {pair: 1}});
+        await rush(tab, 'jam');
+        await tab.waitForFunction(() => document.querySelector('#say').textContent.includes('The next one costs 50'), null, {timeout: END_WAIT});
+        assert.ok(await tab.isHidden('#over'));
+        await tab.click('#peek');
+        await tab.waitForSelector('#sr', {timeout: 3000});
+        assert.match(await tab.textContent('#box'), /The next space costs 50 coins/);
+        return tab;
+    },
+
+    async 'an airlift to a paid space charges for both'() {
+        const tab = await open({n: 11, coins: 100, ach: {pair: 1}});
+        await rush(tab, 'jam');
+        await tab.click('#lift');
+        const i = await tab.locator('.veh.can').first().getAttribute('data-i');
+        await click(tab, `.veh[data-i="${i}"]`);
+        assert.match(await said(tab), /cost 100 coins/);
+        assert.equal(await coins(tab), 100);
+        await tab.waitForTimeout(600);
+        await click(tab, `.veh[data-i="${i}"]`);
+        assert.equal((await saved(tab)).coins, 0);
+        return tab;
+    },
+
+    async 'a game saved with a pop-up space carries over'() {
+        for (const [temp, want, coin] of [[null, null, 150], [0, null, 100], [undefined, null, 100]]) {
+            const tab = await open({n: 6, coins: 100});
+            await tab.evaluate(([KEY, temp]) => {
+                const save = JSON.parse(localStorage.getItem(KEY)), {s} = save.game;
+                s.bays = Array(5).fill(null);
+                s.temp = temp === undefined ? -1 : s.bays.push(temp) - 1;
+                localStorage.setItem(KEY, JSON.stringify(save));
+            }, [KEY, temp]);
+            await reload(tab);
+            const {coins, game} = await saved(tab);
+            assert.equal(coins, coin);
+            assert.deepEqual(game.s.bays, Array(6).fill(want));
+            assert.ok(!('temp' in game.s));
+            assert.deepEqual(tab.errors, []);
+            await tab.context().close();
+        }
+        return open({n: 6});
     },
 
     async 'a win survives a change of screen size, with or without a box open'() {
@@ -346,34 +414,34 @@ const checks = {
     },
 
     async 'gridlock offers a way on, also after a reload'() {
-        const tab = await open({n: 6});
+        const tab = await open({n: 6, coins: 49, ach: {pair: 1}});
         await rush(tab, 'jam');
         await reload(tab);
         await tab.waitForSelector('#sr', {timeout: 3000});
         const before = await coins(tab);
-        await tab.click('#st');
-        assert.equal(before - await coins(tab), 50);
+        await tab.click('#sr');
+        assert.equal(before - await coins(tab), 10);
         assert.ok(await tab.isHidden('#over'));
         return tab;
     },
 
     async 'gridlock in level 1 offers no power-up the player has not met'() {
-        const tab = await open({n: 1});
+        const tab = await open({n: 1});           // and no paid space yet, whatever the coins
         await rush(tab, 'jam');
         await tab.waitForSelector('#sr', {timeout: END_WAIT});
-        assert.equal(await tab.locator('#st, #sh').count(), 0);
+        assert.equal(await tab.locator('#sh').count(), 0);
         return tab;
     },
 
     async 'the Gridlock box ignores a stray click and Enter, and leaves the lot in view'() {
         let tab;
         for (const device of [DESKTOP, PHONE]) {
-            tab = await open({n: 8}, {device});
+            tab = await open({n: 8, coins: 45, ach: {pair: 1}}, {device});
             await rush(tab, 'jam');
             const before = await coins(tab);
             await tab.waitForSelector('#sr', {timeout: END_WAIT});
             const hit = await tab.evaluate(() => {
-                const r = document.querySelector('#st').getBoundingClientRect();
+                const r = document.querySelector('#sr').getBoundingClientRect();
                 return Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('button'));
             });
             assert.ok(!hit, 'a click right after it opens');
@@ -403,7 +471,7 @@ const checks = {
     },
 
     async 'nothing that cannot help is sold once every space is taken'() {
-        const tab = await open({n: 11});
+        const tab = await open({n: 11, coins: 49, ach: {pair: 1}});
         await rush(tab, 'jam');
         const before = await coins(tab);
         for (const id of ['swap', 'lift', 'valet', 'shuffle']) {
@@ -427,7 +495,7 @@ const checks = {
 
     async 'phone: small buttons explain on the first tap and buy on the second'() {
         const tab = await open({n: 11}, {device: PHONE}), small = id => `#quick [data-for=${id}]`;
-        for (const id of ['temp', 'hold', 'peek', 'shuffle']) {
+        for (const id of ['hold', 'peek', 'shuffle']) {
             const before = await coins(tab);
             await tab.tap(small(id));
             assert.equal(await coins(tab), before, id);

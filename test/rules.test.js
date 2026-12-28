@@ -78,34 +78,32 @@ test('a color shuffle leaves a position that can be won', () => {
     }
 });
 
-test('a pop-up space fills last, closes after one use, and can be reopened', () => {
-    let used = 0;
+test('paid spaces fill last and in order, and the solver never counts on them', () => {
+    const used = [0, 0];
     for (let n = 5; n <= 40; n++) {
-        const level = levelFor(n), s = R.start(level);
-        playRandomly(level, s, R.rng(n));
-        if (R.won(level, s))
-            continue;
-        R.openTemp(s);
-        const {moves} = R.solve(level, s);
-        if (!moves)
-            continue;
-        for (const i of moves) {
-            const regular = s.bays.some((b, k) => b === null && k !== s.temp), closed = s.bays[s.temp] === 0;
-            const bay = R.send(level, s, i);
-            if (regular || closed)
-                assert.notEqual(bay, s.temp);
-            if (bay === s.temp)
-                used++;
+        const level = {...levelFor(n), paid: 2}, s = R.start(level), r = R.rng(n);
+        assert.equal(s.bays.length, 6);
+        while (!R.won(level, s) && s.bays.includes(null)) {
+            const free = s.bays.slice(0, 4).includes(null), next = R.paidSpace(level, s);
+            assert.equal(R.stuck(level, s), !free);
+            assert.equal(next >= 0, !free);
+            if (!free) {
+                assert.equal(next, s.bays[4] === null ? 4 : 5);
+                assert.equal(R.solve(level, s).moves, null);
+            }
+            const bay = R.send(level, s, pick(r, R.freeList(level, s)));
+            if (!free)
+                assert.equal(bay, next);
+            assert.equal(bay < 4, free);
+            if (bay >= 4)
+                used[bay - 4]++;
         }
-        assert.ok(R.won(level, s));
-        if (s.bays[s.temp] === 0) {
-            const k = s.temp;
-            R.openTemp(s);
-            assert.equal(s.temp, k);
-            assert.equal(s.bays[k], null);
-        }
+        const won = R.start(level);
+        play(level, won, R.solve(level, won).moves);
+        assert.ok(R.won(level, won));
+        assert.ok(!R.stuck(level, won));
     }
-    assert.ok(used > 0);
+    assert.ok(used[0] > 0 && used[1] > 0);
 });
 
 test('with a waiting area, everyone still boards exactly once, in their own color', () => {

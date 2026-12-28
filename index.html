@@ -79,7 +79,7 @@ tr:has(.again){cursor:pointer}@media(hover:hover){tr:has(.again):hover td{backgr
 .halo{fill:none;stroke:var(--ink);stroke-width:2.6;opacity:0;transition:opacity .15s}.next .halo{opacity:.85}.next{opacity:1!important}.deck.blk .slab{stroke:#fff;stroke-width:4}
 .haz{fill:#ff9d1f;stroke:#7a3d00;stroke-width:1;opacity:0}.queued .haz{animation:qu .8s infinite}@keyframes qu{0%,55%{opacity:1}56%,100%{opacity:0}}
 .seats{opacity:0;transition:opacity .25s}.seats circle{fill:#0000003d}.seats .on{fill:var(--on)}.loading .seats{opacity:1}.arrow{transition:opacity .25s}.loading .arrow{opacity:0}
-#cones{opacity:0;transition:opacity .4s}#cones.on{opacity:1}.deck{transition:opacity .6s,transform .6s}.deck.gone{opacity:0;transform:translateY(-26px)}.peek .deck{opacity:.22}.peek #upper .veh:not(.parked){opacity:.4}.peek .deck.gone{opacity:0}
+.fee.asked{fill:#ffc62e;fill-opacity:.55}.deck{transition:opacity .6s,transform .6s}.deck.gone{opacity:0;transform:translateY(-26px)}.peek .deck{opacity:.22}.peek #upper .veh:not(.parked){opacity:.4}.peek .deck.gone{opacity:0}
 .flash .body,.flash .slab{animation:fl .5s}@keyframes fl{30%{stroke:#fff;stroke-width:6}}
 .can .body{stroke:#fff;stroke-width:2.5;stroke-dasharray:5 4}.picked .body{stroke:#fff;stroke-width:5}
 .spot{cursor:pointer;outline:none}.spot .go{fill:#ffffff2e;stroke:#fff;stroke-width:2.5;stroke-dasharray:6 4}.spot path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.spot:hover .go,.spot:focus-visible .go{fill:#ffffff70;stroke-dasharray:none}
@@ -95,7 +95,7 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 .small #app{padding:0 0 20px;gap:8px}.small h1,.small #scores{display:none}
 .small header{flex-wrap:nowrap;gap:10px;padding:6px 8px 0}.small #lv,.small #gname{order:0}.small #lv,.small #purse{min-height:36px;min-width:0;padding:0 12px;white-space:nowrap}.small #gname{flex:1;font-size:14px;line-height:1.15}.small #purse{margin:0;font-size:18px}.small #coins{min-width:0}
 .small #say{left:8px;right:8px;bottom:auto;top:var(--road-y);max-width:none;transform:translateY(calc(-50% - 5px));justify-items:center}.small #say p{font-size:13px;padding:5px 13px;text-align:center;text-wrap:balance}.small #say p:not(:last-child){display:none}
-.small #quick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:0 6px}
+.small #quick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 6px}
 #quick button{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--card);border-radius:10px;padding:5px 0;min-height:54px}#quick button[hidden]{display:none}#quick svg{width:28px;height:28px}#quick .price{font-size:14px;line-height:1;gap:3px}#quick .coin{width:10px;height:10px}
 #quick [aria-pressed=true]{outline:3px solid #ffc62e}
 .small #box{padding:20px 16px}.small #box td,.small #box th{padding:6px 4px}
@@ -110,7 +110,6 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 <div id="quick" role="group" aria-label="Power-ups"></div>
 <aside>
 <button id="restart"><svg viewBox="0 0 34 34"><path d="M7.6 21.4A10 10 0 1 0 9.3 11.6M7 5.5V13.5H15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Restart level</b><span class="price"><i class="coin"></i></span><small>Start this level over</small></button>
-<button id="temp"><svg viewBox="0 0 34 34"><path d="M14 4h6l7 23H7z" fill="#ff8a1f"/><path d="M12 11h10l2 6H10z" fill="#fff"/><path d="M4 28h26" stroke="#d9601a" stroke-width="5" stroke-linecap="round"/></svg><b>Pop-up space</b><span class="price"><i class="coin"></i></span><small id="tempn">Closes after one use</small></button>
 <button id="hold"><svg viewBox="0 0 34 34"><rect x="13" y="4" width="19" height="26" rx="4" fill="#ffc62e55" stroke="#d99400" stroke-width="2" stroke-dasharray="4 3"/><circle cx="22.5" cy="11.5" r="4.5" fill="#2b7de0"/><circle cx="22.5" cy="22.5" r="4.5" fill="#2b7de0"/><path d="M1 17h8m-3.5-3.5L9 17l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Waiting area</b><span class="price"><i class="coin"></i></span><small id="holdn">Set the front group aside</small></button>
 <button id="swap" aria-pressed="false"><svg viewBox="0 0 34 34"><rect x="2" y="5" width="10" height="24" rx="3" fill="#2fa35a"/><rect x="22" y="5" width="10" height="24" rx="3" fill="#823caa"/><path d="M13.5 13h7m-2.5-3 3 3-3 3M20.5 21h-7m2.5-3-3 3 3 3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><b>Color swap</b><span class="price"><i class="coin"></i></span><small>Two of the same size</small></button>
 <button id="shuffle"><svg viewBox="0 0 34 34"><rect x="2" y="4" width="17" height="11" rx="3" fill="#e8402a"/><rect x="15" y="19" width="17" height="11" rx="3" fill="#2b7de0"/><path d="M23 8c5 0 6 3 6 7m-3-3 3 4 3-4M11 27c-5 0-6-3-6-7m-3 3 3-4 3 4" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Color shuffle</b><span class="price"><i class="coin"></i></span><small>Repaint the lot</small></button>
