@@ -28,14 +28,15 @@
         WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
 // Name, loading spaces, coins to start with. The choice holds for a whole game.
     const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
+// Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
+    const COUNTS_FROM = 4;             // level
     const ACH = [
-        ['open', 'Opening day', 'Finish a level', 20], ['spare', 'Room to spare', 'From level 5, win without filling every space', 30],
-        ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 20], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
+        ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40], ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100],
-        ['clean', 'Smooth operator', '5 levels in a row, no restarts or power-ups', 60], ['bus', 'Bus depot', 'Fill 25 buses', 40],
-        ['crowd', 'Crowd mover', 'Board 1,000 passengers', 60], ['ten', 'Head dispatcher', 'Finish level 10', 60],
-        ['broke', 'Running on fumes', 'From level 5, win with under 25 coins', 50], ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50]   // bank stays last: the others can push you over
+        ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60], ['bus', 'Bus depot', 'Fill 25 buses', 20],
+        ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30], ['ten', 'Head dispatcher', 'Finish level 10', 60],
+        ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50], ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50]   // bank stays last: the others can push you over
     ];
     const $ = id => document.getElementById(id), svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -1198,7 +1199,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('peek').setAttribute('aria-pressed', peek && decks);
         $('peekp').hidden = paid;
         $('peekn').textContent = paid ? 'Turn on or off' : 'See through the deck';
-        $('achn').textContent = `${Object.keys(save.ach).length} of ${ACH.length}`;
+        $('achn').textContent = `${ACH.filter(([k]) => save.ach[k]).length} of ${ACH.length}`;
         const far = {bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run};       // achievements that count up
         $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         $('sound').title = save.sound ? 'Sound on' : 'Sound off';
@@ -1284,21 +1285,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function win() {
-        const n = save.n, isNew = n >= save.max, broke = n >= 5 && save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
+        const n = save.n, isNew = n >= save.max, broke = n >= COUNTS_FROM && save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
         const add = (t, c) => {
             rows.push([t, c]);
             save.coins += c;
         };
         if (isNew) {
             add('Level finished', 20 + 2 * Math.min(n, 15));
-            save.run = save.spoiled ? 0 : save.run + 1;
+            save.run = save.spoiled || n < COUNTS_FROM ? 0 : save.run + 1;
             save.ppl += level.queue.length;
             save.bus += level.vehicles.filter(v => v.len === 3).length;
         }
         save.spoiled = false;
         const met = {
-            open: true,
-            spare: n >= 5 && !s.wasFull,
             clean: save.run >= 5,
             bus: save.bus >= 25,
             crowd: save.ppl >= 1000,

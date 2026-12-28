@@ -32,6 +32,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | No undo, and a restart costs 10 coins with no refund | Undo removed the tension, and refunds let you use power-ups and then restart for free |
 | No bonuses for skipping power-ups or restarts | You already pay for both |
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
+| Achievements that nearly every game earns pay little, and two count only from level 4 (`COUNTS_FROM`) | Smooth operator was easiest on the gentle first levels, and Opening day (finish a level) was free money, so it was removed. Room to spare (win without filling every space) was removed too: on Hard it was impossible at most venues from level 4 on |
 | Scores rank by level, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
 | Levels grow twice as fast as they first did (`RAMP`) | In simulations, a good player hardly ever lost before level 10. Now trouble starts around level 5, and levels 1 to 3 are still gentle |

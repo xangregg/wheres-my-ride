@@ -133,7 +133,6 @@
             colors: level.colors.slice(),
             bays: Array(level.bays).fill(null),
             q: 0,
-            wasFull: false,
             temp: -1,
             aside: null
         };
@@ -144,7 +143,6 @@
         colors: s.colors.slice(),
         bays: s.bays.map(b => b && {...b}),
         q: s.q,
-        wasFull: s.wasFull,
         temp: s.temp ?? -1,
         aside: s.aside ? {...s.aside} : null
     });
@@ -295,8 +293,6 @@
             return -1;
         s.out[i] = 1;
         s.bays[bay] = {v: i, n: 0};
-        if (!s.bays.includes(null))
-            s.wasFull = true;
         board(level, s, log);
         return bay;
     }

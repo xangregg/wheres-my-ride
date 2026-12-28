@@ -153,19 +153,32 @@ const checks = {
         const tab = await open({n: 2});
         await rush(tab, 'win');
         await tab.waitForSelector('#go', {timeout: END_WAIT});
-        assert.ok(await coins(tab) >= 500 + 24 + 20);        // the level and Opening day
+        assert.ok(await coins(tab) >= 500 + 24);
         await tab.click('#go');
         assert.equal(await tab.textContent('#lv'), 'Level 3');
         return tab;
     },
 
-    async 'Running on fumes counts from level 5, under 25 coins'() {
+    async 'Running on fumes counts from level 4, under 25 coins'() {
         const ach = {pair: 1, triple: 1, first: 1, last: 1, both: 1};    // already earned, so that nothing pays before the end
-        const runs = [[4, 0, false], [5, 24, true], [5, 25, false]].map(async ([n, c, want]) => {
+        const runs = [[3, 0, false], [4, 24, true], [4, 25, false]].map(async ([n, c, want]) => {
             const tab = await open({n, coins: c, ach});
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Running on fumes'), want, `level ${n} with ${c}`);
+            return tab;
+        });
+        return (await Promise.all(runs))[0];
+    },
+
+    async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
+        const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
+            const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
+            assert.match(await tab.textContent('#achn'), /^0 of 11/);
+            await rush(tab, 'win');
+            await tab.waitForSelector('#go', {timeout: END_WAIT});
+            assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
+            assert.equal((await saved(tab)).run, run);
             return tab;
         });
         return (await Promise.all(runs))[0];
