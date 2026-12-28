@@ -1438,7 +1438,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     let only = 'all';                             // difficulty shown on the board
     const modeOf = r => MODES[r.mode] ? r.mode : 'hard';      // early scores had no difficulty: all were played with 4 spaces
     const tries = r => r.restarts ?? Infinity;                // not counted in early games, which rank behind the ones that say
-    const ranked = list => list.slice().sort((a, b) => b.level - a.level || (tries(a) === tries(b) ? 0 : tries(a) - tries(b)) || b.ppl - a.ppl || b.coins - a.coins || b.date - a.date);
+    const ranked = list => list.slice().sort((a, b) => b.level - a.level || (tries(a) === tries(b) ? 0 : tries(a) - tries(b)) || b.ppl - a.ppl || b.date - a.date);
 
     function board() {
         setPick('');
@@ -1452,11 +1452,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small>${save.ended ? `<button type="button" class="again" title="Play this venue again">${esc(r.name)}</button>` : `<small>${esc(r.name)}</small>`}</td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td><td>${num(r.coins)}</td></tr>`;
+        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small>${save.ended ? `<button type="button" class="again" title="Play this venue again">${esc(r.name)}</button>` : `<small>${esc(r.name)}</small>`}</td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const tabs = [['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${t}</button>`).join('');
         const table = !scores.length ? (save.ended ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>' : '<p>No finished games yet. End a game to put it on the board.</p>')
-            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
+            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
             ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>

@@ -610,7 +610,7 @@ const checks = {
 
     async 'a long high scores list scrolls by itself, and the buttons stay in view'() {
         const scores = Array.from({length: 14}, (_, i) => ({date: i + 1, name: 'Thornbury Convention Center', mode: 'medium', level: 20 - i, restarts: 1, ppl: 1, coins: 1}));
-        for (const [width, height] of [[1000, 760], [1000, 1100], [1400, 700], [700, 900], [390, 664]])
+        for (const [width, height] of [[1000, 760], [1000, 1100], [1400, 700], [700, 760], [390, 664]])
             for (const ended of [0, 14]) {           // 14: the game just finished, in last place
                 const tab = await open({n: 6, ended}, {device: {viewport: {width, height}}, scores});
                 if (!ended)

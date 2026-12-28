@@ -38,7 +38,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Achievements that nearly every game earns pay little, and two count only from level 4 (`COUNTS_FROM`) | Smooth operator was easiest on the gentle first levels, and Opening day (finish a level) was free money, so it was removed. Room to spare (win without filling every space) was removed too: on Hard it was impossible at most venues from level 4 on |
 | Every achievement pays only when the level is won (`s.feats`, `feat`) | They paid at once, so you could grab one on a level you didn't mean to win, and a restart would have had to take it back |
 | Thinking ahead counts a call as early only if a match for the front was free (`isEarly`) | It hints to novices that matching the front isn't the only way to play. In simulations, simpler definitions (empty vehicles waiting, one call that boards many colors) mostly rewarded luck |
-| Scores rank by level, then fewest restarts, then riders, then coins | Ranking by coins punished using power-ups. Players are expected to spend everything |
+| Scores rank by level, then fewest restarts, then riders. Coins aren't listed | They don't show progress, and ranking by them punished using power-ups. Players are expected to spend everything |
 | Levels only move forward | Replaying a finished level had no purpose |
 | Levels grow twice as fast as they first did (`RAMP`) | In simulations, a good player hardly ever lost before level 10. Now trouble starts around level 5, and levels 1 to 3 are still gentle |
 | Paid spaces open at level 2 (`PAID_FROM`), and power-ups appear between levels 3 and 7 (`UNLOCK`). They stay once any finished game has reached them | All of them showed at the start, which was a lot for a new player to take in |

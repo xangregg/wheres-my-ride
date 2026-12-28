@@ -100,7 +100,7 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 .small #quick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 6px}
 #quick button{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--card);border-radius:10px;padding:5px 0;min-height:54px}#quick button[hidden]{display:none}#quick svg{width:28px;height:28px}#quick .price{font-size:14px;line-height:1;gap:3px}#quick .coin{width:10px;height:10px}
 #quick [aria-pressed=true]{outline:3px solid #ffc62e}
-.small #box{padding:20px 16px}.small #box td,.small #box th{padding:6px 4px}.small #box .mode{display:block}.small #box :is(td,th):is(:nth-child(3),:nth-child(7)){display:none}
+.small #box{padding:20px 16px}.small #box td,.small #box th{padding:6px 4px}.small #box .mode{display:block}.small #box :is(td,th):nth-child(3){display:none}
 .small aside{padding:0 8px}.small .row{grid-template-columns:repeat(3,minmax(0,1fr))}.small #scores2{display:block}
 @media(orientation:landscape){.small #app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:8px 0}.small header,.small #quick,.small aside{grid-column:2}.small #stage{grid-column:1;grid-row:1/4;position:sticky;top:0;z-index:1}.small #scene{width:auto;height:100vh;height:100dvh;max-width:62vw}}
 </style></head>
