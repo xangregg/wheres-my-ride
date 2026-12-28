@@ -4,7 +4,7 @@ A color-matching parking puzzle. You're the dispatcher: send cars, vans and buse
 
 **Play it: https://xangregg.github.io/wheres-my-ride/**
 
-![Level 5 in play: riders in line along the curb, three vehicles in the loading spaces, and a parking lot with a deck over part of it](image/game-play-capture.png)
+![Level 4 in play: riders in line along the curb, two buses in the loading spaces, and a parking lot with a deck over part of it](image/game-play-capture.png)
 
 Plain HTML, CSS and JavaScript. There is no build step, and nothing to install to play or to run the main tests.
 
