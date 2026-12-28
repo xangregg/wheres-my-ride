@@ -1201,7 +1201,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('achn').textContent = `${Object.keys(save.ach).length} of ${ACH.length}`;
         const far = {bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run};       // achievements that count up
         $('ach').innerHTML = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
-        $('sound').textContent = save.sound ? 'Sound on' : 'Sound off';
+        $('sound').title = save.sound ? 'Sound on' : 'Sound off';
         $('sound').setAttribute('aria-pressed', save.sound);
         $('fast').textContent = save.fast ? 'Speed 2×' : 'Speed 1×';
         $('fast').setAttribute('aria-pressed', save.fast);
