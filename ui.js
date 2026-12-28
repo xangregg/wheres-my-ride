@@ -32,13 +32,18 @@
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
     const ACH = [
+        ['bus', 'Bus depot', 'Fill 25 buses', 20],
+        ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30],
+        ['ten', 'Head dispatcher', 'Finish level 10', 60],
+        ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50],
+        ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50],
+        ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
+        ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
+        ['triple', 'Triple parked', 'Load 3 vehicles of one color at once, then win', 50],
         ['early', 'Thinking ahead', `Win after calling ${EARLY_CALLS} rides early, when a match was free`, 40],
-        ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10], ['triple', 'Triple parked', 'Load 3 vehicles of one color at once, then win', 50],
-        ['first', 'Instant gratification', 'Clear a deck before sending anything else, then win', 40], ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
-        ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100],
-        ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60], ['bus', 'Bus depot', 'Fill 25 buses', 20],
-        ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30], ['ten', 'Head dispatcher', 'Finish level 10', 60],
-        ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50], ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50]   // bank stays last: the others can push you over
+        ['first', 'Instant gratification', 'Clear a deck before sending anything else, then win', 40],
+        ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
+        ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
     const $ = id => document.getElementById(id), svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -1318,11 +1323,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             ten: n >= 10,
             broke
         };
-        for (const [k, t, , c] of ACH)
-            if ((k === 'bank' ? save.coins >= 1000 : met[k]) && !save.ach[k]) {
-                save.ach[k] = 1;
-                add(`Achievement: ${t}`, c);
-            }
+        const pay = ([k, t, , c]) => {
+            if (save.ach[k])
+                return;
+            save.ach[k] = 1;
+            add(`Achievement: ${t}`, c);
+        };
+        ACH.filter(([k]) => met[k]).forEach(pay);
+        if (save.coins >= 1000)                   // checked last: the other rewards can push you over
+            pay(ACH.find(([k]) => k === 'bank'));
         const next = save.max = Math.max(save.max, n + 1), total = rows.reduce((a, r) => a + r[1], 0);
         hud();
         [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => beep(f, .2), k * 110));

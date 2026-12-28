@@ -199,6 +199,16 @@ const checks = {
         return (await Promise.all(runs))[0];
     },
 
+    async 'another achievement can push the bank over 1,000 coins in the same win'() {
+        // Level 1 pays 22, which isn't enough without the 30 for Crowd mover.
+        const tab = await open({n: 1, coins: 950, ppl: 999, ach: {pair: 1, triple: 1, early: 1}});
+        await rush(tab, 'win');
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await tab.textContent('#box'), /Crowd mover\+30.*Rainy day fund\+50/);
+        assert.equal(await coins(tab), 1052);
+        return tab;
+    },
+
     async 'Triple parked and Instant gratification pay only on a win'() {
         // Triple parked: send three of one color, then restart or win. The search keeps the level winnable.
         const tab = await open({n: 1, coins: 100, ach: {pair: 1}});
