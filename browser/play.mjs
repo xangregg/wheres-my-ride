@@ -92,7 +92,7 @@ const checks = {
 
     async 'each power-up charges the price on its button, and is off when that is one coin too much'() {
         let tab;
-        for (const id of ['hold', 'swap', 'shuffle', 'lift', 'valet', 'peek', 'restart']) {
+        for (const id of ['hold', 'swap', 'shuffle', 'lift', 'valet', 'peek']) {
             tab = await open({n: 11});
             const price = Number(await tab.innerText(`#${id} .price`));
             await use(tab, id);
@@ -100,25 +100,28 @@ const checks = {
             await tab.context().close();
             tab = await open({n: 11, coins: price - 1});
             assert.ok(await tab.isDisabled(`#${id}`), `${id} with one coin too few`);
-            if (id !== 'restart')
-                await tab.context().close();
+            await tab.context().close();
         }
-        return tab;
+        return open({n: 11});
     },
 
-    async 'Full service pays once every power-up has been used, over several levels, and a restart is not one'() {
+    async 'Full service pays once every power-up has been used, over several levels, and the level is won'() {
         const others = {hold: 1, swap: 1, shuffle: 1, lift: 1};
         const tab = await open({n: 11, used: others});
-        await use(tab, 'restart');
         await use(tab, 'valet');
-        assert.equal(await coins(tab), 500 - 10 - 20);
+        assert.equal(await coins(tab), 500 - 20);
         await reload(tab);
         await tab.click('#achs');
         assert.match(await tab.textContent('#ach'), /Use all 6 power-ups \(5 so far\)/);
         await tab.click('#ak');
         await tab.click('#peek');
-        assert.equal(await coins(tab), 470 - 20 + 50);
-        assert.equal((await saved(tab)).ach.all, 1);
+        assert.match(await said(tab), /Looking through|Full service! Now win/);
+        assert.equal(await coins(tab), 480 - 20);
+        assert.equal((await saved(tab)).ach.all, undefined);
+        const won = await open({n: 1, used: {...others, valet: 1, peek: 1}});
+        await rush(won, 'win');
+        await won.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await won.textContent('#box'), /Full service\+50/);
         assert.deepEqual(tab.errors, []);
 
         // A game saved before this was counted.
@@ -143,6 +146,51 @@ const checks = {
             assert.equal(await coins(tab), left, id);
             assert.match(await said(tab), /^You need/);
         }
+        return tab;
+    },
+
+    async 'a restart is free, puts everything back, and is counted'() {
+        const tab = await open({n: 11, coins: 200, run: 3, used: {hold: 1}, ach: {}});
+        await use(tab, 'valet');
+        await tab.click('#peek');
+        await rush(tab, 'jam');                  // it may not fit the moved lot exactly, but it sends a good many
+        await tab.waitForTimeout(300);
+        const mid = await saved(tab);
+        assert.equal(mid.coins, 160);
+        assert.deepEqual(mid.used, {hold: 1, valet: 1, peek: 1});
+        await reload(tab);                       // what to put back survives a reload
+        if (await tab.isVisible('#over'))
+            await tab.click('#sr');
+        else {
+            await tab.click('#restart');
+            await tab.click('#cy');
+        }
+        const now = await saved(tab);
+        assert.equal(await coins(tab), 200);
+        assert.deepEqual([now.used, now.ach, now.restarts, now.spoiled], [{hold: 1}, {}, 1, true]);
+        assert.ok(!now.game.s.out.includes(1) && !Object.keys(now.game.at).length && !now.game.paid);
+        assert.ok(await tab.isDisabled('#restart'));
+        await use(tab, 'restart');
+        assert.equal((await saved(tab)).restarts, 2);
+
+        // On the board: level first, then fewer restarts. Early games didn't count them.
+        const score = {name: 'x', mode: 'medium', level: 11, ppl: 1, coins: 1};
+        await tab.evaluate(([BOARD, list]) => localStorage.setItem(BOARD, JSON.stringify(list)), [BOARD, [{...score, date: 1, ppl: 9e6}, {...score, date: 2, restarts: 0}, {...score, date: 3, restarts: 5, ppl: 9e6}]]);
+        await reload(tab);
+        await tab.click('#scores');
+        await tab.click('#be');
+        assert.match(await tab.textContent('#box'), /Restarts2/);
+        await tab.click('#ey');
+        assert.deepEqual(await tab.locator('#box tbody td:nth-child(5)').allTextContents(), ['0', '2', '5', '–']);
+        return tab;
+    },
+
+    async 'a game from when restarts cost coins says they were not counted'() {
+        const tab = await open({n: 6, restarts: undefined, start: undefined, coins: 70});
+        assert.equal((await saved(tab)).restarts, null);
+        await use(tab, 'restart', 6);
+        const now = await saved(tab);
+        assert.deepEqual([now.restarts, now.coins], [null, 70]);
         return tab;
     },
 
@@ -260,7 +308,7 @@ const checks = {
         assert.match(await said(tab), /Triple parked! Now win/);
         await tab.click('#restart');
         await tab.click('#cy');
-        assert.equal(await coins(tab), 90);
+        assert.equal(await coins(tab), 100);
         assert.deepEqual((await saved(tab)).game?.s.feats ?? {}, {});
         await go();
         await tab.evaluate(() => window.finish());
@@ -421,7 +469,8 @@ const checks = {
         await tab.waitForSelector('#sr', {timeout: 3000});
         const before = await coins(tab);
         await tab.click('#sr');
-        assert.equal(before - await coins(tab), 10);
+        assert.equal(await coins(tab), before);
+        assert.equal((await saved(tab)).restarts, 1);
         assert.ok(await tab.isHidden('#over'));
         return tab;
     },
@@ -559,6 +608,18 @@ const checks = {
         return tab;
     },
 
+    async 'phone: the high scores fit across the screen'() {
+        const score = {name: 'Thornbury Convention Center', mode: 'medium', level: 12, restarts: 34, ppl: 1234, coins: 1234};
+        const tab = await open({n: 6}, {device: {...PHONE, viewport: {width: 320, height: 568}}, scores: [{...score, date: 1}, {...score, date: 2}]});
+        await tab.evaluate(() => document.querySelector('#scores2').click());
+        const [inside, all] = await tab.evaluate(() => {
+            const box = document.querySelector('#box');
+            return [box.clientWidth, box.scrollWidth];
+        });
+        assert.ok(all <= inside, `${all} px of table in ${inside}`);
+        return tab;
+    },
+
     async 'phone on its side: a dialog covers the buttons beside the board'() {
         const tab = await open({n: 6}, {device: {...PHONE, viewport: {width: 844, height: 390}}});
         await tab.tap('#achs');
@@ -590,12 +651,12 @@ const checks = {
 };
 
 // Use a power-up all the way.
-async function use(tab, id) {
+async function use(tab, id, n = 11) {
     if (id === 'restart')
-        await tab.evaluate(() => {      // there has to be something to restart
-            const level = Rules.makeLevel(11, 0, 5), i = Rules.freeList(level, Rules.start(level))[0];
+        await tab.evaluate(n => {       // there has to be something to restart
+            const level = Rules.makeLevel(n, 0, 5), i = Rules.freeList(level, Rules.start(level))[0];
             document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
-        });
+        }, n);
     await tab.click(`#${id}`);
     await finish(tab, id);
 }

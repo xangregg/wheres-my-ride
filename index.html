@@ -60,7 +60,7 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
 #over{position:absolute;inset:0;display:grid;place-items:center;background:#0b1a1066;border-radius:18px;padding:12px}#over[hidden]{display:none}
 #box{background:var(--card);border-radius:18px;padding:22px 24px;width:min(340px,100%);text-align:center;max-height:100%;overflow:auto}
 #box:focus{outline:none}#box.early{pointer-events:none}
-#box.jam{width:min(520px,100%);align-self:start;padding:16px 20px}#over:has(.jam){background:#0b1a1033}.jam .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jam .alt{margin:0;padding:6px 8px;line-height:1.2;text-wrap:balance}.jam .alt:last-child:nth-child(odd){grid-column:1/-1}
+#box.jam{width:min(520px,100%);align-self:start;padding:16px 20px}#over:has(.jam){background:#0b1a1033}.jam .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jam .big{margin:0}.jam .alt{margin:0;padding:6px 8px;line-height:1.2;text-wrap:balance}.jam .alt:last-child:nth-child(odd){grid-column:1/-1}
 @media(min-width:901px){#app:has(#over:not([hidden])) aside>button:not(#restart){opacity:.45;cursor:default}}
 #box h2{margin:0 0 10px;font-size:28px;line-height:1.05;font-weight:900}#box p{margin:4px 0;display:flex;justify-content:space-between;gap:12px;text-align:left}
 #box p.t{border-top:2px solid var(--line);padding-top:8px;margin-top:8px;font-weight:900}
@@ -90,7 +90,7 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 @media(max-width:420px){aside button{grid-template-columns:26px 1fr auto;padding:8px}aside button svg{width:26px}h1{width:100%}}
 #sound{display:grid;grid-template-columns:auto;place-content:center}#sound svg{grid-row:auto;width:28px;height:28px}#sound[aria-pressed=true] .slash,#sound[aria-pressed=false] .waves{display:none}
 /* Phones: ui.js puts the class small on the page (see SMALL there). */
-#quick,#scores2{display:none}
+#quick,#scores2,#box .mode{display:none}
 .small body{-webkit-tap-highlight-color:transparent}
 .small #app{padding:0 0 20px;gap:8px}.small h1,.small #scores{display:none}
 .small header{flex-wrap:nowrap;gap:10px;padding:6px 8px 0}.small #lv{order:-1;margin:0}.small #gname{order:0}.small #lv,.small #purse{min-height:36px;min-width:0;padding:0 12px;white-space:nowrap}.small #gname{flex:1;font-size:14px;line-height:1.15}.small #purse{margin:0;font-size:18px}.small #coins{min-width:0}
@@ -98,7 +98,7 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 .small #quick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 6px}
 #quick button{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--card);border-radius:10px;padding:5px 0;min-height:54px}#quick button[hidden]{display:none}#quick svg{width:28px;height:28px}#quick .price{font-size:14px;line-height:1;gap:3px}#quick .coin{width:10px;height:10px}
 #quick [aria-pressed=true]{outline:3px solid #ffc62e}
-.small #box{padding:20px 16px}.small #box td,.small #box th{padding:6px 4px}
+.small #box{padding:20px 16px}.small #box td,.small #box th{padding:6px 4px}.small #box .mode{display:block}.small #box :is(td,th):is(:nth-child(3),:nth-child(7)){display:none}
 .small aside{padding:0 8px}.small .row{grid-template-columns:repeat(3,minmax(0,1fr))}.small #scores2{display:block}
 @media(orientation:landscape){.small #app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:8px 0}.small header,.small #quick,.small aside{grid-column:2}.small #stage{grid-column:1;grid-row:1/4;position:sticky;top:0;z-index:1}.small #scene{width:auto;height:100vh;height:100dvh;max-width:62vw}}
 </style></head>
@@ -108,7 +108,7 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 <main id="stage"><svg id="scene" role="group" aria-label="Parking lot"></svg><div id="say" role="log" aria-live="polite" aria-label="Messages"></div><div id="over" hidden><div id="box" tabindex="-1" role="dialog" aria-labelledby="bt"></div></div></main>
 <div id="quick" role="group" aria-label="Power-ups"></div>
 <aside>
-<button id="restart"><svg viewBox="0 0 34 34"><path d="M7.6 21.4A10 10 0 1 0 9.3 11.6M7 5.5V13.5H15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Restart level</b><span class="price"><i class="coin"></i></span><small>Start this level over</small></button>
+<button id="restart"><svg viewBox="0 0 34 34"><path d="M7.6 21.4A10 10 0 1 0 9.3 11.6M7 5.5V13.5H15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Restart level</b><small>Start this level over</small></button>
 <button id="hold"><svg viewBox="0 0 34 34"><rect x="13" y="4" width="19" height="26" rx="4" fill="#ffc62e55" stroke="#d99400" stroke-width="2" stroke-dasharray="4 3"/><circle cx="22.5" cy="11.5" r="4.5" fill="#2b7de0"/><circle cx="22.5" cy="22.5" r="4.5" fill="#2b7de0"/><path d="M1 17h8m-3.5-3.5L9 17l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Waiting area</b><span class="price"><i class="coin"></i></span><small id="holdn">Set the front group aside</small></button>
 <button id="swap" aria-pressed="false"><svg viewBox="0 0 34 34"><rect x="2" y="5" width="10" height="24" rx="3" fill="#2fa35a"/><rect x="22" y="5" width="10" height="24" rx="3" fill="#823caa"/><path d="M13.5 13h7m-2.5-3 3 3-3 3M20.5 21h-7m2.5-3-3 3 3 3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><b>Color swap</b><span class="price"><i class="coin"></i></span><small>Two of the same size</small></button>
 <button id="shuffle"><svg viewBox="0 0 34 34"><rect x="2" y="4" width="17" height="11" rx="3" fill="#e8402a"/><rect x="15" y="19" width="17" height="11" rx="3" fill="#2b7de0"/><path d="M23 8c5 0 6 3 6 7m-3-3 3 4 3-4M11 27c-5 0-6-3-6-7m-3 3 3-4 3 4" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Color shuffle</b><span class="price"><i class="coin"></i></span><small>Repaint the lot</small></button>

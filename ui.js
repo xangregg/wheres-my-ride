@@ -15,8 +15,8 @@
             ['Casino', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20, restart: 10};
-    const POWERS = Object.keys(PRICE).filter(k => k !== 'restart');
+    const PRICE = {hold: 40, swap: 40, shuffle: 60, lift: 50, valet: 20, peek: 20};
+    const POWERS = Object.keys(PRICE);
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
 // Every board has the same spaces. The ones that aren't free cost coins each time a vehicle parks there, and open at a level of their own.
@@ -33,7 +33,7 @@
         WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
 // Name, free loading spaces, coins to start with. The choice holds for a whole game.
     const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
-// Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
+// All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
     const ACH = [
@@ -45,9 +45,9 @@
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
         ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
-        ['triple', 'Triple parked', 'Load 3 vehicles of one color at once, then win', 50],
-        ['early', 'Thinking ahead', `Win after calling ${EARLY_CALLS} rides early, when a match was free`, 40],
-        ['first', 'Instant gratification', 'Clear a deck before sending anything else, then win', 40],
+        ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
+        ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
+        ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
         ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
@@ -73,9 +73,11 @@
         ppl: 0,
         used: {},
         spoiled: false,
+        restarts: 0,
+        start: null,
         game: null,
         v: 2
-    });   // spoiled: restarted or used a power-up in this level
+    });   // spoiled: restarted or used a power-up in this level. start: what a restart puts back, {n, coins, used}
     let save = {...fresh('First game', 'medium'), sound: false, fast: false};
     let scores = [];
     let level;
@@ -941,16 +943,16 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 l.base = base;
         playMove(i, bay, log, lift);
         if (mates > 0)
-            award('pair');
+            feat('pair');
         if (mates > 1)
             feat('triple');
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
             if (level.vehicles.every((v, k) => !s.out[k] || v.up === up))
                 feat('first');
             if (waited)
-                award('last');
+                feat('last');
             if (level.decks.length > 1 && level.vehicles.every((v, k) => !!s.out[k] === v.up >= 0))
-                award('both');   // every deck vehicle is out, and nothing else
+                feat('both');   // every deck vehicle is out, and nothing else
         }
         hud();
         store();
@@ -958,12 +960,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
 
-    function pay(k, price = PRICE[k]) {                  // k: a power-up, 'space' or 'restart'
+    function pay(k, price = PRICE[k]) {                  // k: a power-up or 'space'
         save.coins -= price;
         save.spoiled = moved = true;   // moved: there is something to restart
         save.used[k] = 1;
         if (powersUsed() === POWERS.length)
-            award('all');
+            feat('all');
     }
 
 // An airlift is for blocked vehicles, and there has to be nothing overhead.
@@ -1084,13 +1086,22 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         });
     }
 
+// A restart is another try at the puzzle, so it is free and puts everything back. The high scores count them.
+    function rewind() {
+        save.coins = save.start.coins;
+        save.used = save.start.used;
+    }
+
     function restart() {
-        pay('restart');
-        load(save.n, null, paid);
+        rewind();
+        if (save.restarts !== null)
+            save.restarts++;
+        save.spoiled = true;
+        load(save.n);
     }
 
     function askRestart() {
-        panel(`<h2 id="bt">Restart this level?</h2><p>It costs ${PRICE.restart} coins, and power-ups used in this level aren’t refunded.</p><button class="big" id="cy">Restart</button><button class="alt" id="cn">Keep playing</button>`);
+        panel('<h2 id="bt">Restart this level?</h2><p>Everything goes back to how it was when the level began, coins too. The high scores count your restarts.</p><button class="big" id="cy">Restart</button><button class="alt" id="cn">Keep playing</button>');
         $('cy').onclick = restart;
         $('cn').onclick = closePanel;
     }
@@ -1228,7 +1239,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('coins').textContent = save.coins;
         $('lv').textContent = `Level ${save.n}`;
         $('gname').textContent = `${save.name}, ${MODES[save.mode][0].toLowerCase()}`;
-        $('restart').disabled = save.ended || !moved || save.coins < PRICE.restart;
+        $('restart').disabled = save.ended || !moved || R.won(level, s);
         const poor = k => save.coins < PRICE[k];
         for (const k in UNLOCK)
             $(k).hidden = !unlocked(k);
@@ -1261,7 +1272,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             b.hidden = full.hidden;
             b.disabled = full.disabled;
             b.setAttribute('aria-pressed', armed === k || full.getAttribute('aria-pressed') === 'true');
-            b.querySelector('span').textContent = k === 'peek' && paid ? 0 : PRICE[k];
+            if (k in PRICE)
+                b.querySelector('span').textContent = k === 'peek' && paid ? 0 : PRICE[k];
         }
     }
 
@@ -1314,20 +1326,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         back = null;
     }
 
-    function award(k) {                           // an achievement earned in the middle of a level
-        if (save.ach[k])
-            return;
-        const [, t, , c] = ACH.find(a => a[0] === k);
-        save.ach[k] = 1;
-        save.coins += c;
-        say(`Achievement: ${t}, +${c} coins`, 'win');
-        beep(784, .12);
-        setTimeout(() => beep(1047, .2), 110);
-        if (save.coins >= 1000)
-            award('bank');
-    }
-
-    function feat(k) {                            // done, but it pays only if the level is won
+    function feat(k) {                            // an achievement done in the middle of a level. It pays if the level is won
         s.feats ??= {};                           // a game saved before there were any
         if (save.ach[k] || s.feats[k])
             return;
@@ -1355,6 +1354,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             bus: save.bus >= 25,
             crowd: save.ppl >= 1000,
             ten: n >= 10,
+            all: powersUsed() === POWERS.length,
             broke
         };
         const pay = ([k, t, , c]) => {
@@ -1431,13 +1431,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         setPick('');
         const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // the ones that count up
         const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
-        panel(`<h2 id="bt">Achievements</h2><ul id="ach">${list}</ul><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
+        panel(`<h2 id="bt">Achievements</h2><p>They pay when you win the level.</p><ul id="ach">${list}</ul><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
         $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it
     }
 
     let only = 'all';                             // difficulty shown on the board
     const modeOf = r => MODES[r.mode] ? r.mode : 'hard';      // early scores had no difficulty: all were played with 4 spaces
-    const ranked = list => list.slice().sort((a, b) => b.level - a.level || b.ppl - a.ppl || b.coins - a.coins || b.date - a.date);
+    const tries = r => r.restarts ?? Infinity;                // not counted in early games, which rank behind the ones that say
+    const ranked = list => list.slice().sort((a, b) => b.level - a.level || (tries(a) === tries(b) ? 0 : tries(a) - tries(b)) || b.ppl - a.ppl || b.coins - a.coins || b.date - a.date);
 
     function board() {
         setPick('');
@@ -1451,11 +1452,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        })}</b>${save.ended ? `<button type="button" class="again" title="Play this venue again">${esc(r.name)}</button>` : `<small>${esc(r.name)}</small>`}</td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${num(r.ppl)}</td><td>${num(r.coins)}</td></tr>`;
+        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small>${save.ended ? `<button type="button" class="again" title="Play this venue again">${esc(r.name)}</button>` : `<small>${esc(r.name)}</small>`}</td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td><td>${num(r.coins)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const tabs = [['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${t}</button>`).join('');
         const table = !scores.length ? (save.ended ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>' : '<p>No finished games yet. End a game to put it on the board.</p>')
-            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
+            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}` + (save.ended
             ? `<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
@@ -1500,7 +1501,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             render();
             $('over').hidden = false;
         }
-        panel(`<h2 id="bt">End this game?</h2><p><span>Level reached</span><b>${save.max}</b></p><p><span>Riders served</span><b>${num(served())}</b></p><p><span>Coins</span><b>${num(save.coins)}</b></p><button class="big" id="en">Keep playing</button><button class="alt" id="ey">End game</button>`);
+        panel(`<h2 id="bt">End this game?</h2><p><span>Level reached</span><b>${save.max}</b></p><p><span>Restarts</span><b>${save.restarts ?? 'Not counted'}</b></p><p><span>Riders served</span><b>${num(served())}</b></p><p><span>Coins</span><b>${num(save.coins)}</b></p><button class="big" id="en">Keep playing</button><button class="alt" id="ey">End game</button>`);
         $('ey').onclick = endGame;
         $('en').onclick = closePanel;
     }
@@ -1515,6 +1516,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             name: save.name,
             mode: save.mode,
             level: save.max,
+            restarts: save.restarts,
             ppl: save.ppl,
             coins: save.coins
         });
@@ -1537,7 +1539,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function stuckBox() {
         const fee = spacePrice(), need = COLORS[level.queue[s.q]][0];
-        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices">${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="sr" ${save.coins < PRICE.restart ? 'disabled' : ''}>Restart level for ${PRICE.restart} coins</button><button class="alt" id="se">End game</button></div>`);
+        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices"><button class="big" id="sr">Try again</button>${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="se">End game</button></div>`);
         aboveLot();
         settleIn();
         $('box').focus({preventScroll: true});      // not on a button: Enter would spend coins
@@ -1547,16 +1549,20 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             $('sh').onclick = hold;
     }
 
-    function load(n, game, keep = false) {
+    function load(n, game) {
         save.n = n;
         level = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1], SPACES - MODES[save.mode][1]);
-        moved = false;
-        paid = keep;
-        peek = keep && peek;
+        moved = paid = peek = false;
         s = R.start(level);
         at = {};
         if (game?.gen === R.GEN && game.n === n && game.s?.out?.length === level.vehicles.length)
             ({s, moved = false, peek = false, paid = false, at = {}} = game);
+        else {
+            if (game && save.start?.n === n)
+                rewind();            // the level itself has changed since it was saved
+            save.start = null;
+        }
+        save.start ??= {n, coins: save.coins, used: {...save.used}};
         while (s.bays.length < SPACES)
             s.bays.push(null);       // saved when a board had fewer
         if (Object.keys(at).length)
@@ -1779,6 +1785,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         if (from) {
             delete from.rate;
+            if (!('restarts' in from))
+                from.restarts = null;                // not counted before they were free
             save = {...save, ...from};
         }
         else
@@ -1792,7 +1800,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     for (const k in PRICE)
         $(k).querySelector('.price').append(PRICE[k]);
-    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i><span></span></b></button>`).join('');
+    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}${k in PRICE ? '<b class="price"><i class="coin"></i><span></span></b>' : ''}</button>`).join('');
     $('quick').onclick = e => {
         const b = e.target.closest('button');
         if (b)
