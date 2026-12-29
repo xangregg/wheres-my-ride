@@ -43,7 +43,7 @@ Check the traffic in Chrome, about four minutes:
 ## Things to know before changing it
 
 - **Levels come from the venue name and level number.** Any change to the generator in `rules.js` changes the levels for every venue. When you make one, raise `GEN`, so that a saved game in the middle of a level restarts that level instead of loading into the wrong lot.
-- **Levels are built backwards from an answer**, so each one can be won with 4 spaces and no power-ups. `level.plan` holds that answer, and the tests replay it.
+- **Levels are built backwards from an answer**, so each one can be won with 4 spaces and no power-ups. `level.plan` holds that answer, and the tests replay it. That order exists, but a player can't always work it out: vehicles under a deck and riders far back in the line are out of sight.
 - **The rules run ahead of the animation.** A click updates the game state at once, and `ui.js` then plays back a log of what happened.
 - **Prices, difficulties and achievements** are the constants at the top of `ui.js`.
 - **Saved games and scores** are in the browser's local storage, under `loading-zone-1` and `loading-zone-scores` (the game's first name). Renaming the keys would lose them.
