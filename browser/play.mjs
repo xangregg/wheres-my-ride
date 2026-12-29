@@ -737,6 +737,36 @@ const checks = {
         return tab;
     },
 
+    async 'sounds play only when they are on, with an engine for each kind of vehicle'() {
+        const heard = async sound => {
+            const tab = await open({n: 2, sound});
+            await tab.evaluate(() => {
+                window.heard = [];
+                for (const [name, make] of Object.entries(Sound.SOUNDS))
+                    Sound.SOUNDS[name] = (t, detail) => {
+                        window.heard.push([name, detail]);
+                        make(t, detail);         // an error in here is swallowed by play, so note it
+                        window.heard.at(-1).push('done');
+                    };
+            });
+            const want = await tab.evaluate(() => {
+                const level = Rules.makeLevel(2, 0, 5), {moves} = Rules.solve(level, Rules.start(level));
+                for (const i of moves)
+                    document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+                return moves.map(i => level.vehicles[i].len).sort();
+            });
+            await tab.waitForSelector('#go', {timeout: END_WAIT});
+            return [tab, want, await tab.evaluate(() => window.heard)];
+        };
+        const [[tab, want, on], [, , off]] = await Promise.all([heard(true), heard(false)]);
+        assert.deepEqual(off, []);
+        assert.ok(on.every(h => h[2] === 'done'), JSON.stringify(on.find(h => h[2] !== 'done')));
+        for (const name of ['go', 'full'])
+            assert.deepEqual(on.filter(h => h[0] === name).map(h => h[1]).sort(), want, name);
+        assert.equal(on.filter(h => h[0] === 'win').length, 1);
+        return tab;
+    },
+
     async 'a long high scores list scrolls by itself, and the buttons stay in view'() {
         const scores = Array.from({length: 14}, (_, i) => ({date: i + 1, name: 'Thornbury Convention Center', mode: 'medium', level: 20 - i, restarts: 1, ppl: 1, coins: 1}));
         for (const [width, height] of [[1000, 760], [1000, 1100], [1400, 700], [700, 760], [390, 664]])

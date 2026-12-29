@@ -32,6 +32,7 @@ Check the traffic in Chrome, about six minutes:
 |---|---|
 | `index.html` | The page, its styles and the control panel |
 | `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
+| `sound.js` | The sounds, made with Web Audio. No files |
 | `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores and saving |
 | `favicon.svg`, `apple-touch-icon.png` | The browser tab icon, and the same one for a phone's home screen |
 | `preview.png` | The picture in link previews |

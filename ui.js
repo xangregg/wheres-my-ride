@@ -130,24 +130,7 @@
     const answered = () => $('say').querySelectorAll('[data-kind=ask]').forEach(p => p.remove());
 
 // ---------- sound ----------
-    let ac;
-
-    function beep(f, d = .07, type = 'triangle', v = .06) {
-        if (!save.sound)
-            return;
-        try {
-            ac ||= new AudioContext();
-            const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-            o.type = type;
-            o.frequency.value = f;
-            g.gain.setValueAtTime(v, t);
-            g.gain.exponentialRampToValueAtTime(.001, t + d);
-            o.connect(g).connect(ac.destination);
-            o.start();
-            o.stop(t + d);
-        }
-        catch { /* no audio here */ }
-    }
+    const sound = (...what) => save.sound && Sound.play(...what);      // the sounds are in sound.js
 
 // ---------- geometry ----------
 // Two shapes of curb. slant: degrees between a loading space and the curb. Flatter is shorter, but vehicles turning in then
@@ -760,7 +743,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         });
         g.remove();
         car(l.v)?.querySelectorAll('.seats circle')[l.n - 1]?.classList.add('on');
-        beep(520 + l.n * 40, .05);
+        sound('board', l.n);
     }
 
     function playMove(i, bay, log, lifted) {
@@ -785,7 +768,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 still.delete(trip);
                 g.classList.remove('queued');
                 off();
-                beep(180, .5, 'sawtooth', .03);
+                sound('lift');
                 svg.querySelector('#upper').append(g);
                 await tween(1100, t => {
                     const q = t * t * (3 - 2 * t), z = Math.sin(Math.PI * t);
@@ -801,7 +784,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                             pump();
                     });
                 trip.begin = () => {
-                    beep(150, .12, 'sawtooth', .03);
+                    sound('go', v.len);
                     off();
                 };
                 await travel(trip);
@@ -835,8 +818,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                         t.begin = () => {
                             held[l.bay]--;
                             l.done();
-                            beep(330, .16);
-                            setTimeout(() => beep(440, .2), 90);
+                            sound('full', level.vehicles[l.v].len);
                         };
                         return travel(t).then(() => c.remove());
                     }));
@@ -885,8 +867,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         await wait(650);
         d.classList.add('gone');
-        beep(392, .3);
-        setTimeout(() => beep(523, .3), 140);
+        sound('deck');
         level.vehicles.forEach((v, i) => {
             if (v.under === k && !s.out[i]) {
                 const t = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -906,7 +887,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (R.won(level, s))
             return win();
         if (jammed()) {
-            beep(140, .3, 'square', .04);
+            sound('stuck');
             return stuckBox();
         }
         if (R.stuck(level, s) && !asked)
@@ -972,7 +953,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (b >= 0 && pick !== 'lift') {
             const g = car(i), v = level.vehicles[i], [x, y] = home(v), {gap: room, roof} = stop(i, b), gap = room * C + 3;
             flash(roof >= 0 ? svg.querySelector(`.deck[data-d="${roof}"]`) : car(b));
-            beep(110, .1, 'square', .04);
+            sound('bump', 0, (200 + gap * 1.5) / 2 / pace());      // when it touches
             tween(200 + gap * 1.5, t => {
                 const d = Math.sin(Math.PI * t) * gap;
                 put(g, x + R.DX[v.a] * d, y + R.DY[v.a] * d, v.a * 45, 1, v.up >= 0 ? .25 : 0);
@@ -1100,7 +1081,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
         const g = car(i), to = home(level.vehicles[i]), up = v.up >= 0 ? .25 : 0;
         shuffling = true;
-        beep(150, .12, 'sawtooth', .03);
+        sound('roll', v.len);
         tween(300 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 2.5, k => {
             const q = k * k * (3 - 2 * k);
             put(g, from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q, v.a * 45, 1, up);
@@ -1138,7 +1119,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             last = n;
             paint(a, was[(n + 1) % 2]);
             paint(i, was[n % 2]);
-            beep(440 + 60 * n, .05);
+            sound('paint', n);
         }).then(() => {
             shuffling = false;
             markNext();
@@ -1263,7 +1244,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             const t = Math.floor(k * 10);
             if (t !== tick) {
                 tick = t;
-                beep(420 + 40 * t, .05);
+                sound('paint', t);
             }
         }).then(() => {
             shuffling = false;
@@ -1438,7 +1419,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             pay(ACH.find(([k]) => k === 'bank'));
         const next = save.max = Math.max(save.max, n + 1), total = rows.reduce((a, r) => a + r[1], 0);
         hud();
-        [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => beep(f, .2), k * 110));
+        sound('win');
         moved = false;
         s = R.start(level);
         peek = paid = false;
@@ -1824,7 +1805,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     $('sound').onclick = () => {
         save.sound = !save.sound;
         hud();
-        beep(660);
+        sound('click');
         store();
     };
     $('fast').onclick = () => {
