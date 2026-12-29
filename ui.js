@@ -1577,19 +1577,21 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         save.ppl = served();
         save.ended = Date.now();
-        scores.push({
-            date: save.ended,
-            name: save.name,
-            mode: save.mode,
-            level: save.max,
-            restarts: save.restarts,
-            ppl: save.ppl,
-            coins: save.coins
-        });
-        scores = ranked(scores);
-        scores.length = Math.min(scores.length, 200);
-        try { localStorage.setItem(BOARD, JSON.stringify(scores)); }
-        catch { /* shown for this visit only */ }
+        if (save.ppl) {          // a game given up before anyone got a ride isn't a score
+            scores.push({
+                date: save.ended,
+                name: save.name,
+                mode: save.mode,
+                level: save.max,
+                restarts: save.restarts,
+                ppl: save.ppl,
+                coins: save.coins
+            });
+            scores = ranked(scores);
+            scores.length = Math.min(scores.length, 200);
+            try { localStorage.setItem(BOARD, JSON.stringify(scores)); }
+            catch { /* shown for this visit only */ }
+        }
         moved = false;
         only = 'all';
         s = R.start(level);

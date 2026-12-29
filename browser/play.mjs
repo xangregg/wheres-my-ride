@@ -150,7 +150,7 @@ const checks = {
     },
 
     async 'a restart is free, puts everything back, and is counted'() {
-        const tab = await open({n: 11, coins: 200, run: 3, used: {hold: 1}, ach: {}});
+        const tab = await open({n: 11, coins: 200, ppl: 500, run: 3, used: {hold: 1}, ach: {}});
         await use(tab, 'valet');
         await tab.click('#peek');
         await rush(tab, 'jam');                  // it may not fit the moved lot exactly, but it sends a good many
@@ -633,7 +633,7 @@ const checks = {
     },
 
     async 'ending a game puts it on the board'() {
-        const tab = await open({n: 4, coins: 77});
+        const tab = await open({n: 4, coins: 77, ppl: 50});
         await tab.click('#end');
         await tab.click('#ey');
         const [score] = await tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)), BOARD);
@@ -652,6 +652,42 @@ const checks = {
         await jam.click('#ey');
         assert.ok(await jam.isVisible('#nf'));
         assert.deepEqual(jam.errors, []);
+        return tab;
+    },
+
+    async 'a game with no riders served stays off the board'() {
+        const other = {date: 1, name: 'Marlowe Arena', mode: 'medium', level: 1, restarts: 0, ppl: 90, coins: 5};
+        const listed = tab => tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)).map(r => r.name), BOARD);
+        const finish = async tab => {
+            await tab.click('#end');
+            await tab.click('#ey');
+            assert.ok(await tab.isVisible('#nf'));
+            assert.ok(await tab.isDisabled('#end'));
+        };
+        const first = await open({n: 1});            // with nothing on the board, it is still a new player's form
+        await finish(first);
+        assert.deepEqual(await listed(first), []);
+        assert.equal(await first.textContent('#bt'), 'New game');
+        assert.deepEqual(first.errors, []);
+
+        const tab = await open({n: 1}, {scores: [other]});
+        await finish(tab);
+        assert.deepEqual(await listed(tab), ['Marlowe Arena']);
+        assert.equal(await tab.textContent('#bt'), 'High scores');
+        assert.equal(await tab.locator('#box .mine').count(), 0);
+        await tab.click('#nf .big');                 // and the next game starts as usual
+        await tab.waitForSelector('#nf', {state: 'hidden'});
+        assert.equal((await saved(tab)).ended, 0);
+
+        const some = await open({n: 1}, {scores: [other]});       // one ride is enough
+        const i = await some.evaluate(() => {
+            const level = Rules.makeLevel(1, 0, 5), s = Rules.start(level);
+            return Rules.freeList(level, s).find(i => s.colors[i] === level.queue[0]);
+        });
+        await click(some, `.veh[data-i="${i}"]`);
+        assert.ok((await saved(some)).game.s.q > 0);
+        await finish(some);
+        assert.deepEqual(await listed(some), ['Marlowe Arena', 'First game']);
         return tab;
     },
 
