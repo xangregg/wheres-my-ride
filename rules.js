@@ -11,7 +11,7 @@
     const SLIDE_ROOM = .15;                            // cells left in front of whatever stops it, like neighbors in a fresh lot
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 6;                                     // raise when generated levels change
+    const GEN = 7;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -400,14 +400,14 @@
         return lost / runs;
     }
 
-// From level 12, the levels without an ordinary deck take turns being a special night. Same rules, unusual lot.
+// From level 6, the levels without an ordinary deck take turns being a special night. Same rules, unusual lot.
 // lens: the vehicle lengths in use. big: width in cells of a deck that runs the full depth of the lot.
     const NIGHTS = [
         {night: 'bus', lens: [3]},
         {night: 'slant', diag: 1},
         {night: 'deck', decks: 1, big: 7, cols: 12, rows: 7}
     ];
-    const FIRST_NIGHT = 12;
+    const FIRST_NIGHT = 6;
 
 // How fast the levels grow. At 1, a good player could hardly lose before level 10; at 2, trouble starts around level 5.
     const RAMP = 2;

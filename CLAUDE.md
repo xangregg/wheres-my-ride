@@ -50,7 +50,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
 | Messages are pills in the bottom-left corner | A line below the board took space and was easy to miss. There is no message for an ordinary blocked vehicle: the bump and flash say it |
-| Every third level from 12 is a special night (`NIGHTS`): all buses, all slanted, or one big deck | Nothing new happened after level 10. These reuse existing parts, so there are no new rules to learn |
+| Every third level from 6 is a special night (`NIGHTS`): all buses, all slanted, or one big deck | Nothing new happened after level 10. These reuse existing parts, so there are no new rules to learn. They began at 12, where levels stopped growing, but with `RAMP` at 2 that is level 7, and in simulations a good player reached 12 without a restart only 14% of the time on Medium. Level 6 had nothing new, and no deck, so it stays a breather |
 | Phones get their own layout (`SMALL_SCREEN`): full-width board, messages in the road, and a row of small power-up buttons above the full ones | Messages covered the lot, and the full buttons were off the screen. A small button that spends coins at once takes two taps, because a picture alone doesn't say what it does |
 | Venue names decide the levels | Friends can compare by playing the same venue |
 
