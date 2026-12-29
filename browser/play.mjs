@@ -315,6 +315,36 @@ const checks = {
         return tab;
     },
 
+    async 'clearing two decks by turns earns Instant gratification along with Elevated priorities'() {
+        const tab = await open({n: 8, name: 'Marlowe Arena', ach: {pair: 1, triple: 1, convoy: 1, early: 1, last: 1}});
+        const [half, all] = await tab.evaluate(() => {
+            const level = Rules.makeLevel(8, Rules.seedOf('Marlowe Arena'), 5), up = level.vehicles.map((v, i) => i).filter(i => level.vehicles[i].up >= 0);
+            const find = (s, path) => {          // both decks empty, and neither one before the other was started
+                if (path.length === up.length)
+                    return path;
+                for (const i of Rules.stuck(level, s) ? [] : Rules.freeList(level, s).filter(i => up.includes(i))) {
+                    const t = Rules.copy(s), d = level.vehicles[i].up;
+                    Rules.send(level, t, i);
+                    if (!Rules.deckBusy(level, t, d) && up.every(k => level.vehicles[k].up === d || !t.out[k]))
+                        continue;
+                    const found = find(t, [...path, i]);
+                    if (found)
+                        return found;
+                }
+            };
+            const path = find(Rules.start(level), []), feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats ?? {};
+            const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            path.slice(0, -1).forEach(click);
+            const half = feats();                // one deck may be empty by now, but not first
+            click(path.at(-1));
+            return [half, feats()];
+        });
+        assert.deepEqual(half, {});
+        assert.deepEqual(all, {first: 1, both: 1});
+        assert.deepEqual(tab.errors, []);
+        return tab;
+    },
+
     async 'Triple parked and Instant gratification pay only on a win'() {
         // Triple parked: send three of one color, then restart or win. The search keeps the level winnable.
         const tab = await open({n: 1, coins: 100, ach: {pair: 1}});

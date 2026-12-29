@@ -1002,12 +1002,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             feat('triple');
         convoy(log);
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
-            if (level.vehicles.every((v, k) => !s.out[k] || v.up === up))
-                feat('first');
+            const both = level.decks.length > 1 && level.vehicles.every((v, k) => !!s.out[k] === v.up >= 0);     // every deck vehicle is out, and nothing else
+            if (both || level.vehicles.every((v, k) => !s.out[k] || v.up === up))
+                feat('first');  // also for both decks in turns, or the harder one could come without this
             if (waited)
                 feat('last');
-            if (level.decks.length > 1 && level.vehicles.every((v, k) => !!s.out[k] === v.up >= 0))
-                feat('both');   // every deck vehicle is out, and nothing else
+            if (both)
+                feat('both');
         }
         hud();
         store();
