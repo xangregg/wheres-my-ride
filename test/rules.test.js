@@ -217,7 +217,7 @@ test('a valet move keeps the lot sound', () => {
                     assert.ok(x > box.x && y > box.y && x < box.x + box.w && y < box.y + box.h, `level ${n}: left its lot or deck`);
                 next.vehicles.forEach((w, j) => {
                     if (j !== i && !s.out[j] && (w.up >= 0) === (v.up >= 0))
-                        assert.ok(!R.overlap(v, w), `level ${n}: overlap`);
+                        assert.ok(!R.overlap(v, w, v.len / 2 - R.HL(v.len), R.HW), `level ${n}: overlap`);     // closer than in a fresh lot, but not touching
                 });
                 assert.ok(!R.ringed(next, s), `level ${n}: ring`);
                 level = next;
@@ -234,6 +234,19 @@ test('a valet move keeps the lot sound', () => {
         }
     }
     assert.ok(moves > 100 && reached > 10, `${moves} moves, ${reached} levels finished`);
+});
+
+test('a valet takes a vehicle past a slanted neighbor as far as the hover path shows', () => {
+    // From Cogswell Theater, hard, level 5: a car going up, with a slanted van beside its way and a car 2 cells ahead.
+    const car = (x, y, a, len = 2) => ({x, y, a, len, up: -1, under: -1});
+    const level = R.place({cols: 13, rows: 8, decks: [], vehicles: [car(1.5, 7, 6), car(1.5, 3, 6), car(3.0758, 4.8211, 3, 2.5)]}, {});
+    const to = R.rollTo(level, {out: [0, 0, 0]}, 0, 1);
+    assert.ok(Math.abs(to[0] - 1.5) < 1e-9 && Math.abs(to[1] - 5) < 1e-9, String(to));
+
+    // One that sticks out over the end of the way is still not a place to stop.
+    const beside = R.place({cols: 13, rows: 8, decks: [], vehicles: [car(1.5, 7, 6), car(1.5, 3, 6), car(2.2, 5, 6)]}, {});
+    const short = R.rollTo(beside, {out: [0, 0, 0]}, 0, 1);
+    assert.ok(!short || !R.overlap({...beside.vehicles[0], x: short[0], y: short[1]}, beside.vehicles[2], .075, R.HW));
 });
 
 test('a valet refuses a move that would lock vehicles in a ring', () => {

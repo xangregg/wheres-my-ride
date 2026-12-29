@@ -10,6 +10,7 @@
     const HL = len => len / 2 - .075;                  // half the length
     const SLIDE_STEP = .05;                            // cells; how finely a valet move is measured
     const SLIDE_ROOM = .15;                            // cells left in front of whatever stops it, like neighbors in a fresh lot
+    const SLIDE_GAP = .05;                             // cells left beside a neighbor at the end of a valet move. Fresh lots leave more
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
     const GEN = 7;                                     // raise when generated levels change
@@ -43,12 +44,14 @@
         return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([p, q]) => [v.x + p * c - q * s, v.y + p * s + q * c]);
     }
 
-    function overlap(v, w) {                           // separating axis test, with a little clearance
+// Separating axis test. trim and hw are the size to test: what is cut from each end, and half the width. Usually that is
+// a bit more than the vehicle, for the clearance that a fresh lot has.
+    function overlap(v, w, trim = .02, hw = .48) {
         const d = (v.len + w.len) / 2 + 1;
         if (Math.abs(v.x - w.x) > d || Math.abs(v.y - w.y) > d)
             return false;
-        const P = corners(v, v.len / 2 - .02, .48);
-        const Q = corners(w, w.len / 2 - .02, .48);
+        const P = corners(v, v.len / 2 - trim, hw);
+        const Q = corners(w, w.len / 2 - trim, hw);
         for (const a of [v.a, (v.a + 2) % 8, w.a, (w.a + 2) % 8]) {
             const p = P.map(([x, y]) => x * DX[a] + y * DY[a]);
             const q = Q.map(([x, y]) => x * DX[a] + y * DY[a]);
@@ -238,18 +241,20 @@
     }
 
 // Where vehicle i stops when it rolls forward (way 1) or back (way -1): [x, y], or null when there is no real room.
-// It stays in the lot, or on its deck, and one on the ground goes no farther under a deck than it is already.
+// It passes whatever it would pass driving out, so that it can go as far as the hover path shows, and stops beside a neighbor
+// as long as they don't touch. It stays in the lot, or on its deck, and one on the ground goes no farther under a deck than it is already.
     function rollTo(level, s, i, way) {
         const v = level.vehicles[i], a = way > 0 ? v.a : (v.a + 4) % 8, up = v.up >= 0,
             box = up ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows}, dark = up ? 0 : shade(level, s, v);
         const near = level.vehicles.filter((w, j) => j !== i && !s.out[j] && (w.up >= 0) === up),
-            room = Math.min(99, ...near.map(w => gapTo(v, w, a))) - SLIDE_ROOM;
+            room = Math.min(99, ...near.map(w => gapTo(v, w, a, GRAZE))) - SLIDE_ROOM,
+            touches = (p, q) => overlap(p, q, p.len / 2 - HL(p.len) - SLIDE_GAP / 2, HW + SLIDE_GAP / 2);
         let to = null;
         for (let k = 1; k * SLIDE_STEP <= room; k++) {
             const t = k * SLIDE_STEP, w = {...v, x: v.x + DX[a] * t, y: v.y + DY[a] * t};
             if (!corners(w, v.len / 2 - .02, .48).every(([x, y]) => inside(box, x, y, .06)) || !up && shade(level, s, w) > dark)
                 break;
-            if (t >= SLIDE_MIN && !near.some(o => overlap(w, o)))   // it may squeeze past a neighbor, but not stop there
+            if (t >= SLIDE_MIN && !near.some(o => touches(w, o)))   // it may graze a neighbor on the way, but not stop there
                 to = [w.x, w.y];
         }
         return to;
