@@ -1393,6 +1393,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const num = n => (+n || 0).toLocaleString();
     const any = a => a[Math.floor(Math.random() * a.length)];
 
+// The same name for everyone on the same day, so that friends can compare scores. The day is the player's own, not UTC.
+    function daily() {
+        const d = new Date(), two = n => String(n).padStart(2, '0');
+        return `Daily ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+    }
+
     function venue() {                            // a random venue not on the board yet
         let t;
         for (let k = 0; k < 50; k++) {
@@ -1461,7 +1467,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         panel(`<h2 id="bt">${title}</h2>${table}<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
-<label for="nn">Venue</label><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
+<label for="nn">Venue</label><div class="venue"><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><button type="button" id="nd" title="Today’s venue, the same for everyone">Daily</button></div><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
         const me = $('box').querySelector('.mine');
         if (me)
             me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
@@ -1472,17 +1478,21 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 $('box').querySelector(`[data-only=${only}]`).focus();
             };
         });
+        const fill = text => {                       // and flash, to show what changed
+            const n = $('nn');
+            n.value = text;
+            n.classList.remove('set');
+            void n.offsetWidth;
+            n.classList.add('set');
+        };
+        $('nd').onclick = () => fill(daily());
         $('box').querySelectorAll('tbody tr').forEach((tr, k) => {     // click a score to play its venue again
             tr.onclick = () => {
-                const n = $('nn');
-                n.value = (k < 10 ? list[k] : list[mine]).name;
+                fill((k < 10 ? list[k] : list[mine]).name);
                 $('nf').querySelector('.big').scrollIntoView({
                     block: 'nearest',
                     behavior: calm.matches ? 'auto' : 'smooth'
                 });
-                n.classList.remove('set');
-                void n.offsetWidth;
-                n.classList.add('set');
             };
         });
         $('nf').onsubmit = e => {

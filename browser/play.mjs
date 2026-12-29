@@ -584,6 +584,22 @@ const checks = {
         return tab;
     },
 
+    async 'Daily fills in a venue named for the date, and starts nothing by itself'() {
+        const LATE = '2027-01-05T23:30:00-05:00';     // already the 6th in UTC, so this also checks that the player's own day counts
+        const tab = await open({n: 4}, {device: {...DESKTOP, timezoneId: 'America/New_York'}});
+        await tab.clock.setFixedTime(new Date(LATE));
+        await tab.click('#end');
+        await tab.click('#ey');
+        await tab.check('#m-easy', {force: true});
+        await tab.click('#nd');
+        assert.equal(await tab.inputValue('#nn'), 'Daily 2027-01-05');
+        assert.ok(await tab.isVisible('#nf'));
+        await tab.click('#nf .big');
+        const {name, mode, n} = await saved(tab);
+        assert.deepEqual([name, mode, n], ['Daily 2027-01-05', 'easy', 1]);
+        return tab;
+    },
+
     async 'ending a game puts it on the board'() {
         const tab = await open({n: 4, coins: 77});
         await tab.click('#end');
