@@ -5,6 +5,8 @@
 // Every pixel saved above the lot makes the whole board bigger, but traffic needs the room: run the traffic test after a change.
     const R = Rules, C = 40, ROAD = 38, AVE = 64, KEY = 'loading-zone-1',
         BOARD = 'loading-zone-scores';
+    const SITE = 'https://xangregg.github.io/wheres-my-ride/';     // for shared results: the page itself may be open from a file
+    const COPIED = 2000;               // ms the Share button says so
 // Venues that send people to the curb, mostly made up, with names from around Chapel Hill and North Carolina. A game's venue also decides its levels.
     const VENUES = [
         [['Cogswell', 'Chapel Hill', 'Durham', 'Raleigh', 'Briar Creek', 'Boylan Heights', 'Glenwood', 'Fuquay-Varina', 'Wilmington', 'New Bern', 'Asheville', 'Boone'],
@@ -26,6 +28,7 @@
         ['red', '#e8402a', '#fff'], ['blue', '#2b7de0', '#fff'], ['yellow', '#ffcf33', '#3a2c00'], ['green', '#2fa35a', '#fff'],
         ['purple', '#823caa', '#fff'], ['pink', '#ff9ec4', '#4d0f2a'], ['white', '#f4f4f1', '#222']
     ];
+    const DOTS = ['🔴', '🔵', '🟡', '🟢', '🟣', '🌸', '⚪'];      // the same colors, for shared results. There is no pink circle
     const HAIR = ['#3b2a20', '#4a2f1e', '#1f1b1b', '#2c2320', '#5a3a26', '#33291f'];
     const KIND = {2: 'car', 2.5: 'van', 3: 'bus'},
         WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
@@ -1376,7 +1379,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         plain();
         $('box').innerHTML = html;
         $('over').hidden = false;
-        $('box').querySelector('button:not(:disabled, #nd)').focus({preventScroll: true});
+        $('box').querySelector('button:not(:disabled, #nd, #share)').focus({preventScroll: true});
     }
 
     function hide() {
@@ -1506,6 +1509,37 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const tries = r => r.restarts ?? Infinity;                // not counted in early games, which rank behind the ones that say
     const ranked = list => list.slice().sort((a, b) => b.level - a.level || (tries(a) === tries(b) ? 0 : tries(a) - tries(b)) || b.ppl - a.ppl || b.date - a.date);
 
+// A finished game as text to paste into a message.
+    function result(r) {
+        const count = (n, thing) => `${num(n)} ${thing}${n === 1 ? '' : 's'}`;
+        return [
+            'Where’s My Ride? 🚕',
+            `${r.name} (${MODES[modeOf(r)][0]})`,
+            `🚗🚐🚌 Level ${num(r.level)}${r.restarts ? `, ${count(r.restarts, 'restart')}` : ''}`,
+            `${(r.colors ?? []).map(c => DOTS[c]).join('') || '🧍'} ${count(r.ppl, 'rider')}`,      // early scores have no colors
+            SITE
+        ].join('\n');
+    }
+
+// Returns whether it worked. The clipboard API is missing or refused in some browsers when the game is opened from a file.
+    async function copy(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+        catch {
+            const from = document.activeElement, t = document.createElement('textarea');
+            t.value = text;
+            t.style.cssText = 'position:fixed;top:0;opacity:0';
+            $('box').append(t);
+            t.select();
+            const ok = document.execCommand('copy');
+            t.remove();
+            from?.focus({preventScroll: true});
+            return ok;
+        }
+    }
+
 // The high scores, with the form for the next game. Shown between games only.
     function board() {
         setPick('');
@@ -1514,7 +1548,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             same = best.filter(r => modeOf(r) === save.mode);
         const title = !scores.length ? 'New game' : top(best) ? 'New high score!' : top(same) ? `New best on ${MODES[save.mode][0]}!` : 'High scores';
         const list = best.filter(r => only === 'all' || modeOf(r) === only),
-            mine = list.findIndex(r => r.date === save.ended);
+            mine = list.findIndex(r => r.date === save.ended),
+            last = best.find(r => r.date === save.ended);         // the game just finished, also when the filter hides it
         const row = (r, k) => `<tr class="${k === mine ? 'mine' : ''}"><td>${k + 1}</td><td><b>${new Date(r.date).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
@@ -1525,8 +1560,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
             : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
-        panel(`<h2 id="bt">${title}</h2>${table}<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
+        const head = `<h2 id="bt">${title}</h2>`;
+        panel(`${last ? `<div class="head">${head}<button type="button" id="share" title="Copy this game’s result, to paste into a message"><span aria-live="polite">Share</span></button></div>` : head}${table}<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><div class="venue"><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><button type="button" id="nd" title="Today’s venue, the same for everyone">Daily</button></div><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
+        if (last)
+            $('share').onclick = async () => {
+                const label = $('share').firstChild;
+                label.textContent = await copy(result(last)) ? 'Copied!' : 'Can’t copy';
+                setTimeout(() => label.textContent = 'Share', COPIED);
+            };
         const me = $('box').querySelector('.mine');
         if (me)
             me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
@@ -1572,6 +1614,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('en').onclick = closePanel;
     }
 
+// The colors of everyone who got a ride in this game, in the order that levels bring them in. Finished levels aren't kept,
+// but the last one had every color of the ones before it.
+    function servedColors() {
+        const before = save.max > 1 ? R.makeLevel(save.max - 1, R.seedOf(save.name), level.bays, level.paid).queue : [],
+            here = level.queue.slice(0, s.q).filter((c, k) => !s.aside || k < s.aside.from || k >= s.aside.from + s.aside.n);
+        return [...new Set([...before, ...here])].sort((a, b) => a - b);
+    }
+
     function endGame() {
         if (save.ended)
             return;
@@ -1585,6 +1635,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 level: save.max,
                 restarts: save.restarts,
                 ppl: save.ppl,
+                colors: servedColors(),
                 coins: save.coins
             });
             scores = ranked(scores);

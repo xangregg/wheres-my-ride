@@ -655,6 +655,56 @@ const checks = {
         return tab;
     },
 
+    async 'Share copies the result of the game just finished'() {
+        const other = {date: 1, name: 'Marlowe Arena', mode: 'hard', level: 9, restarts: 0, ppl: 90, coins: 5};
+        const text = (level, riders) => `Where’s My Ride? 🚕\nFirst game (Medium)\n🚗🚐🚌 Level ${level}\n${riders}\nhttps://xangregg.github.io/wheres-my-ride/`;
+        for (const [game, want] of [[{n: 4, ppl: 1234, restarts: 2}, text('4, 2 restarts', '🔴🔵🟡🟢 1,234 riders')], [{n: 8, ppl: 700, restarts: 1}, text('8, 1 restart', '🔴🔵🟡🟢🟣🌸⚪ 700 riders')],
+            [{n: 4, ppl: 50, restarts: 0}, text('4', '🔴🔵🟡🟢 50 riders')], [{n: 4, ppl: 50, restarts: undefined, start: undefined}, text('4', '🔴🔵🟡🟢 50 riders')]])
+            for (const api of [true, false]) {       // the clipboard API, and the older way for browsers that refuse it
+                const tab = await open(game, {scores: [other]});
+                await tab.evaluate(api => {
+                    const writeText = async t => {
+                        if (!api)
+                            throw new Error('refused');
+                        window.copied = t;
+                    };
+                    Object.defineProperty(navigator, 'clipboard', {value: {writeText}});
+                    document.execCommand = () => {
+                        window.copied = document.activeElement.value;
+                        return true;
+                    };
+                }, api);
+                await tab.click('#end');
+                await tab.click('#ey');
+                assert.notEqual(await tab.evaluate(() => document.activeElement.id), 'share');      // or Enter would copy
+                await tab.click('[data-only=hard]');          // still this game, though the list doesn't show it
+                await tab.click('#share');
+                await tab.waitForFunction(() => document.querySelector('#share').textContent === 'Copied!');
+                assert.equal(await tab.evaluate(() => window.copied), want);
+                assert.equal(await tab.locator('#box textarea').count(), 0);
+                assert.deepEqual(tab.errors, []);
+                await tab.context().close();
+            }
+        const one = await open({n: 1}, {scores: [other]});       // only the colors that got a ride
+        const [i, c, riders] = await one.evaluate(() => {
+            const level = Rules.makeLevel(1, 0, 5), s = Rules.start(level), c = level.queue[0], i = Rules.freeList(level, s).find(i => s.colors[i] === c);
+            Rules.send(level, s, i);
+            return [i, new Set(level.queue.slice(0, s.q)).size === 1 && c, s.q];
+        });
+        await click(one, `.veh[data-i="${i}"]`);
+        await one.click('#end');
+        await one.click('#ey');
+        await one.evaluate(() => Object.defineProperty(navigator, 'clipboard', {value: {writeText: async t => window.copied = t}}));
+        await one.click('#share');
+        assert.equal(await one.evaluate(() => window.copied.split('\n')[3]), `${['🔴', '🔵', '🟡'][c]} ${riders} rider${riders === 1 ? '' : 's'}`);
+
+        const tab = await open({n: 1}, {scores: [other]});       // nothing to share: no one got a ride
+        await tab.click('#end');
+        await tab.click('#ey');
+        assert.equal(await tab.locator('#share').count(), 0);
+        return tab;
+    },
+
     async 'a game with no riders served stays off the board'() {
         const other = {date: 1, name: 'Marlowe Arena', mode: 'medium', level: 1, restarts: 0, ppl: 90, coins: 5};
         const listed = tab => tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)).map(r => r.name), BOARD);

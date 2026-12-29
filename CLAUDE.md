@@ -32,6 +32,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Decks hide what is under them | Hidden information, like stacked tiles in Shanghai. It takes away certainty on purpose; power-ups are the answer to it |
 | A restart is free and puts everything back, coins and power-ups too (`save.start`) | It cost 10 coins with no refund, so that players couldn't use power-ups and then restart for free, and a game could end for want of 10 coins. Now it is another try at the puzzle, not a tool. What the first try revealed is no advantage worth guarding: anyone can replay a venue. Gridlock no longer ends a game; the player does |
 | The high scores count restarts, and an attempt is spoiled for Smooth operator | A level can be reached by patience now, so the list shows how |
+| Share copies the finished game as text, with a few emoji and a link (`result`) | Friends had no easy way to compare. It needs no server, and always gives the public address, because the page may be open from a file. There is a dot for each color of rider served, so a longer game shows more, up to all 7 at level 7. Pink is a blossom, because there is no pink circle and the pink heart is missing on older phones |
 | No undo | It removed the tension |
 | No bonuses for skipping power-ups or restarts | You already pay for power-ups, and the high scores count restarts |
 | Same pay on every difficulty: 20 + 2 x level, up to level 15 | A multiplier made Hard easier. Difficulties differ in spaces and starting coins only |
@@ -87,6 +88,9 @@ A bus swinging out of the lot at an angle may brush a neighbor that is still par
 
 Not planned. Don't start on these or suggest them unless Xan brings them up.
 
-- Sharing scores between players
+- A global high scores list, only if friends ask for one. (The Share button covers comparing by message.) GitHub Pages can't store scores, so it needs a small server function and a database that the page never writes to directly. The source is public, so no key in it is secret, and a sent score proves nothing. In order of effort:
+  - A list for friends, with a group code and a way for Xan to delete entries. This is the one to start with
+  - A public list with rate limits and sanity checks. Believable fakes get through, and names need moderating
+  - A server that replays each game's moves with `rules.js`, since the venue name decides the levels. It needs the moves recorded, a repeatable Color shuffle, the coin rules moved out of `ui.js`, and old generators kept when `GEN` goes up. Even then, a script could use the solver in `rules.js`, and restarts are only what the browser reports
 - Fading riders who already have a ride, if the van marker's color confuses people
 - Extra vehicles that no one needs (the reason the message says "Line cleared!", not "Lot cleared!")
