@@ -224,6 +224,10 @@ const checks = {
         await rush(tab, 'win');
         await tab.waitForSelector('#go', {timeout: END_WAIT});
         assert.ok(await coins(tab) >= 500 + 24);
+        assert.equal(await tab.locator('#box button').count(), 1);      // the only thing to do there is go on
+        await tab.click('#end');                 // the button beside the board still works, and leads back
+        assert.match(await tab.textContent('#box'), /Level reached3/);
+        await tab.click('#en');
         await tab.click('#go');
         assert.equal(await tab.textContent('#lv'), 'Level 3');
         return tab;

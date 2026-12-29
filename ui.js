@@ -1451,10 +1451,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         catch { /* fine */ }
         $('restart').disabled = true;
-        show(`<h2 id="bt">Line cleared!</h2>${rows.map(([t, c]) => `<p><span>${t}</span><b class="price">+${c}<i class="coin"></i></b></p>`).join('')}${rows.length > 1 ? `<p class="t"><span>Coins earned</span><b class="price">+${total}<i class="coin"></i></b></p>` : ''}<button class="big" id="go">Level ${next}</button><button class="alt" id="ge">End game</button>`);
+        show(`<h2 id="bt">Line cleared!</h2>${rows.map(([t, c]) => `<p><span>${t}</span><b class="price">+${c}<i class="coin"></i></b></p>`).join('')}${rows.length > 1 ? `<p class="t"><span>Coins earned</span><b class="price">+${total}<i class="coin"></i></b></p>` : ''}<button class="big" id="go">Level ${next}</button>`);
         settleIn();
         $('go').onclick = () => load(next);
-        $('ge').onclick = askEnd;
     }
 
 // ---------- high scores and new games ----------
