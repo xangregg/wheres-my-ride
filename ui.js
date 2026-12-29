@@ -5,11 +5,11 @@
 // Every pixel saved above the lot makes the whole board bigger, but traffic needs the room: run the traffic test after a change.
     const R = Rules, C = 40, ROAD = 38, AVE = 64, KEY = 'loading-zone-1',
         BOARD = 'loading-zone-scores';
-// Made-up venues that send people to the curb. A game's venue also decides its levels.
+// Venues that send people to the curb, mostly made up, with names from around Chapel Hill and North Carolina. A game's venue also decides its levels.
     const VENUES = [
-        ['Ashcombe Belvoir Calloway Delacroix Fairbanks Harrow Larkspur Marlowe Montrose Pemberton Rosemont Sterling Thornbury Whitlock Winslow'.split(' '),
-            ['Grand Hotel', 'Hotel', 'Opera House', 'Concert Hall', 'Theater', 'Arena', 'Stadium', 'Ballroom', 'Museum', 'Convention Center', 'Racecourse']],
-        [['Blue Heron', 'Copper Moon', 'Golden Stag', 'Lucky Otter', 'Neon Flamingo', 'Paper Lantern', 'Silver Palm', 'Starlight', 'Velvet Fox', 'Wild Orchid'],
+        [['Cogswell', 'Chapel Hill', 'Durham', 'Raleigh', 'Briar Creek', 'Boylan Heights', 'Glenwood', 'Fuquay-Varina', 'Wilmington', 'New Bern', 'Asheville', 'Boone'],
+            ['Grand Hotel', 'Hotel', 'Opera House', 'Concert Hall', 'Theater', 'Arena', 'Stadium', 'Ballroom', 'Museum', 'Convention Center', 'Meeting House']],
+        [['Cape Fear', 'Lake Forest', 'Braggtown', 'Hayti', 'Hillandale', 'Carrboro', 'Hillsborough', 'Meadowmont', 'Mama Dip\'s', 'Ackland'],
             ['Casino', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
