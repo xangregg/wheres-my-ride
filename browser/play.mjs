@@ -926,6 +926,56 @@ const checks = {
         return tab;
     },
 
+    async 'phone: a held vehicle shows its way out, and lifting the finger sends nothing'() {
+        const tab = await open({n: 3}, {device: PHONE}), cdp = await tab.context().newCDPSession(tab);
+        const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+        const sent = async () => (await saved(tab)).game.s.out.filter(Boolean).length;
+        const shown = () => tab.evaluate(() => document.querySelector('#lane').firstElementChild?.getAttribute('transform') ?? '');
+        const [free, stuck] = await tab.evaluate(() => {       // the middle of a vehicle that can go, and of one that can't
+            const level = Rules.makeLevel(3, 0, 5), can = Rules.freeList(level, Rules.start(level));
+            const all = [...document.querySelectorAll('.veh')].filter(g => level.vehicles[g.dataset.i].up < 0 && level.vehicles[g.dataset.i].under < 0).map(g => {
+                const r = g.querySelector('.body').getBoundingClientRect();
+                return {i: Number(g.dataset.i), x: r.x + r.width / 2, y: r.y + r.height / 2};
+            }).filter(p => document.elementFromPoint(p.x, p.y).closest('.veh')?.dataset.i === String(p.i));
+            return [all.find(p => can.includes(p.i)), all.find(p => !can.includes(p.i))];
+        });
+
+        await touch('touchStart', free.x, free.y);
+        await tab.waitForTimeout(150);
+        assert.equal(await shown(), '', 'too soon');
+        await tab.waitForTimeout(700);                         // past the browser's own long press, too
+        const first = await shown();
+        assert.ok(first);
+        await touch('touchMove', (free.x + stuck.x) / 2, (free.y + stuck.y) / 2);
+        await touch('touchMove', stuck.x, stuck.y);            // slide on to another
+        const second = await shown();
+        assert.ok(second && second !== first, `${first}, then ${second}`);
+        await touch('touchMove', free.x, free.y);
+        assert.equal(await shown(), first);
+        await touch('touchEnd');
+        await tab.waitForTimeout(300);
+        assert.equal(await shown(), '');
+        assert.equal(await sent(), 0);
+
+        await tab.touchscreen.tap(stuck.x, stuck.y);           // this player knows about holding
+        assert.doesNotMatch(await said(tab), /^Hold/);
+        await tab.touchscreen.tap(free.x, free.y);             // and a tap still sends
+        assert.equal(await sent(), 1);
+        assert.deepEqual(tab.errors, []);
+
+        const other = await open({n: 3}, {device: PHONE});     // someone who hasn't is told once
+        await other.touchscreen.tap(stuck.x, stuck.y);
+        assert.equal(await said(other), 'Hold a vehicle to see its way out.');
+        await reload(other);
+        await other.touchscreen.tap(stuck.x, stuck.y);
+        assert.doesNotMatch(await said(other), /^Hold/);
+
+        const desk = await open({n: 3});                       // a mouse has hover, and no use for the tip
+        await click(desk, `.veh[data-i="${stuck.i}"]`);
+        assert.doesNotMatch(await said(desk), /^Hold/);
+        return tab;
+    },
+
     async 'phone: a near miss counts for the closest vehicle'() {
         const tab = await open({n: 1}, {device: PHONE});
         const p = await tab.evaluate(() => {      // a point 9 px to the side of a free vehicle, away from the others

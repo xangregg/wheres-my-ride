@@ -62,6 +62,8 @@
     const TAP = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
     const UPRIGHT = matchMedia('(orientation: portrait)');
     const BARS = 112;                  // px of an upright phone's screen that the board can't use. The same number is in the styles
+    const HOLD = 350;                  // ms a finger rests on a vehicle to look at its way out. A shorter touch is a tap
+    const DRIFT = 10;                  // px it may move meanwhile
     const REACH = 14;                  // px a finger may miss a vehicle by
     const sizeUp = () => document.documentElement.classList.toggle('small', SMALL_SCREEN.matches);
     sizeUp();
@@ -965,6 +967,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             });
             if (roof >= 0)
                 say(`That ${name} can’t drive under the deck. Clear the deck first.`);   // otherwise the bump and the flash say it
+            else if (touching && !save.looked) {
+                save.looked = 1;
+                store();
+                say('Hold a vehicle to see its way out.', 'tip');
+            }
             return;
         }
         const lift = pick === 'lift', fee = spacePrice(), cost = fee + (lift ? PRICE.lift : 0);
@@ -1764,7 +1771,65 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return near.length && near[0][0] <= REACH && !(near[1]?.[0] - near[0][0] < 2) ? near[0][1] : -1;
     }
 
+// Touch has no hover. A finger that rests on a vehicle shows its way out instead, and can slide on to others. Lifting it
+// sends nothing.
+    let touching = false, press = null, looking = false;     // press: the finger that is down, {id, x, y, timer}. looking: it rested long enough
+    function vehicleAt(x, y) {
+        const e = {target: document.elementFromPoint(x, y) || svg, clientX: x, clientY: y, pointerType: 'touch'};
+        return which(e) >= 0 ? which(e) : nearest(e);
+    }
+
+    function letGo() {
+        clearTimeout(press?.timer);
+        press = null;
+        if (looking) {
+            lane(-1);
+            setTimeout(() => {
+                if (!press)
+                    looking = false;
+            }, 100);             // after the click that some browsers still send
+        }
+    }
+
+    svg.addEventListener('pointerdown', e => {
+        const second = press && !e.isPrimary;
+        letGo();
+        looking = false;
+        touching = e.pointerType !== 'mouse';
+        if (!touching || second || e.target.closest?.('.spot') || vehicleAt(e.clientX, e.clientY) < 0)
+            return;
+        press = {id: e.pointerId, x: e.clientX, y: e.clientY};
+        press.timer = setTimeout(() => {
+            looking = true;
+            save.looked = 1;                          // no need to tell this player about it
+            svg.setPointerCapture(press.id);          // the vehicle may be redrawn meanwhile
+            lane(vehicleAt(press.x, press.y));
+        }, HOLD);
+    });
+    svg.addEventListener('pointermove', e => {
+        if (e.pointerId !== press?.id)
+            return;
+        if (looking)
+            lane(vehicleAt(e.clientX, e.clientY));
+        else if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRIFT)
+            letGo();
+    });
+    for (const end of ['pointerup', 'pointercancel'])
+        svg.addEventListener(end, e => {
+            if (e.pointerId === press?.id)
+                letGo();
+        });
+    svg.addEventListener('touchmove', e => {         // or the browser would take the slide for a scroll
+        if (looking && e.cancelable)
+            e.preventDefault();
+    }, {passive: false});
+    svg.addEventListener('contextmenu', e => {
+        if (press)
+            e.preventDefault();
+    });
     svg.addEventListener('click', e => {
+        if (looking)
+            return;
         const i = which(e) >= 0 ? which(e) : nearest(e);
         const spot = e.target.closest?.('.spot');
         if (spot)
@@ -1779,7 +1844,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (e.pointerType === 'mouse')
             lane(which(e));
     });
-    svg.addEventListener('focusin', e => lane(which(e)));
+    svg.addEventListener('focusin', e => {
+        if (!looking)                                // a long press may focus the vehicle, and would leave its path showing
+            lane(which(e));
+    });
     svg.addEventListener('focusout', () => lane(-1));
     svg.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
