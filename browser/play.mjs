@@ -279,6 +279,38 @@ const checks = {
         return tab;
     },
 
+    async 'Convoy counts 4 vehicles leaving on one move, not 3, and pays on the win'() {
+        const tab = await open({n: 2, coins: 100, ach: {pair: 1, triple: 1, early: 1}});
+        const start = (want, all) => tab.evaluate(([want, all]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too
+            const level = Rules.makeLevel(2, 0, 5), r = Rules.rng(1);
+            for (let k = 0; k < 20000; k++) {
+                const s = Rules.start(level), path = [];
+                let most = 0, before = 0;
+                while (!Rules.won(level, s) && !Rules.stuck(level, s)) {
+                    const f = Rules.freeList(level, s), i = f[Math.floor(r() * f.length)], log = [];
+                    Rules.send(level, s, i, log);
+                    path.push(i);
+                    before = most;
+                    most = Math.max(most, log.filter(l => l.t === 'leave').length);
+                }
+                if (Rules.won(level, s) && before === want && most === want) {
+                    (all ? path : path.slice(0, -1)).forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+                    return true;
+                }
+            }
+        }, [want, all]);
+        assert.ok(await start(3, false));
+        assert.equal((await saved(tab)).game.s.feats.convoy, undefined);
+        await tab.click('#restart');
+        await tab.click('#cy');
+        assert.ok(await start(4, true));
+        assert.equal((await saved(tab)).game.s.feats.convoy, 1);
+        assert.equal(await coins(tab), 100);
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await tab.textContent('#box'), /Convoy\+50/);
+        return tab;
+    },
+
     async 'Triple parked and Instant gratification pay only on a win'() {
         // Triple parked: send three of one color, then restart or win. The search keeps the level winnable.
         const tab = await open({n: 1, coins: 100, ach: {pair: 1}});
@@ -343,7 +375,7 @@ const checks = {
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 13/);
+            assert.match(await tab.textContent('#achn'), /^0 of 14/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
@@ -543,7 +575,7 @@ const checks = {
         await rush(jam, 'jam');
         await jam.waitForSelector('#sr', {timeout: END_WAIT});
         await jam.click('#achs');
-        assert.equal(await jam.locator('#ach li').count(), 13);
+        assert.equal(await jam.locator('#ach li').count(), 14);
         await jam.click('#ak');
         assert.ok(await jam.isVisible('#sr'));
         assert.deepEqual(jam.errors, []);

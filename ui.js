@@ -34,6 +34,7 @@
 // All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
+    const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
         ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30],
@@ -44,6 +45,7 @@
         ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
         ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
+        ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
         ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
@@ -988,6 +990,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             feat('pair');
         if (mates > 1)
             feat('triple');
+        convoy(log);
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
             if (level.vehicles.every((v, k) => !s.out[k] || v.up === up))
                 feat('first');
@@ -998,6 +1001,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         hud();
         store();
+    }
+
+    function convoy(log) {
+        if (log.filter(l => l.t === 'leave').length >= CONVOY)
+            feat('convoy');
     }
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
@@ -1171,6 +1179,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         hide();
         pay('hold');
         const log = [], c = COLORS[level.queue[s.q]][0], n = R.setAside(level, s, log), base = log[0].from;
+        convoy(log);
         for (const l of log)
             if (l.aside)
                 l.base = base;
