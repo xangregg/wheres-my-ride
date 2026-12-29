@@ -22,7 +22,7 @@ Play through the coins, power-ups, saving and phone layout in Chrome, about half
 
     npm run test:play
 
-Check the traffic in Chrome, about five minutes:
+Check the traffic in Chrome, about six minutes:
 
     npm run test:browser
 

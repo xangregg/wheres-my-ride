@@ -1,11 +1,9 @@
 // Where's My Ride? drawing, animation, coins and saving. The rules live in rules.js.
+'use strict';   // also needed by Safari 17.0, which otherwise loses track of the variables in this block
 {
 // The board from top to bottom: the sidewalk with the line, the loading spaces, the avenue, the lot, and a road around the lot.
 // Every pixel saved above the lot makes the whole board bigger, but traffic needs the room: run the traffic test after a change.
-    const SLANT = 45;                  // degrees between a loading space and the curb. Flatter is shorter, but vehicles turning in then hit the one beside them
-    const SX = Math.cos(SLANT * Math.PI / 180), SY = Math.sin(SLANT * Math.PI / 180);
-    const LINE_Y = 52, BACK_Y = 18;    // the front and back rows of the line
-    const R = Rules, C = 40, ROAD = 38, Q = 76, BAY = Math.round(120 * SY + 31 * SX + 4), AVE = 64, TOP = Q + BAY + AVE, KEY = 'loading-zone-1',
+    const R = Rules, C = 40, ROAD = 38, AVE = 64, KEY = 'loading-zone-1',
         BOARD = 'loading-zone-scores';
 // Made-up venues that send people to the curb. A game's venue also decides its levels.
     const VENUES = [
@@ -152,15 +150,43 @@
     }
 
 // ---------- geometry ----------
-// 560 is room for the loading spaces, however small the lot is. A wider board would shrink sooner in a narrow window.
-    const across = cols => Math.max(cols * C + 2 * ROAD, 560), down = rows => TOP + rows * C + ROAD;
-    const W = () => across(level.cols), H = () => down(level.rows);
+// Two shapes of curb. slant: degrees between a loading space and the curb. Flatter is shorter, but vehicles turning in then
+// hit the one beside them. width: room for the loading spaces, however small the lot is. A wider board would shrink sooner in
+// a narrow window. rows: the front row of the line and the ones behind it. sidewalk: its depth.
+// NARROW is for tall screens, where width is what limits the size. It has a third row, so that as many riders are in sight.
+    const curb = o => {
+        const sx = Math.cos(o.slant * Math.PI / 180), sy = Math.sin(o.slant * Math.PI / 180), bay = Math.round(120 * sy + 31 * sx + 4);
+        return {...o, sx, sy, bay, top: o.sidewalk + bay + AVE};
+    };
+    const WIDE = curb({slant: 45, width: 560, sidewalk: 76, rows: [52, 18]}), NARROW = curb({slant: 75, width: 396, sidewalk: 96, rows: [72, 38, 15]});
+    let shape, SLANT, SX, SY, Q, BAY, TOP, LINE_Y, LANE, BAYY;
+    function useShape(o) {
+        shape = o;
+        ({slant: SLANT, sx: SX, sy: SY, sidewalk: Q, bay: BAY, top: TOP, rows: [LINE_Y]} = o);
+        LANE = Q + BAY + AVE / 2 - 2;
+        BAYY = Q + BAY / 2 + 2;
+    }
+    const across = (cols, o) => Math.max(cols * C + 2 * ROAD, o.width), down = (rows, o) => o.top + rows * C + ROAD;
+    const W = () => across(level.cols, shape), H = () => down(level.rows, shape);
 
-// The lot is wider than it is deep, and an upright phone is the other way around. Turn the lot there if that makes everything
-// bigger. The curb stays on top: with it, the board is nearly square, so turning all of it would gain next to nothing.
+// The lot is wider than it is deep, and an upright phone is the other way around. There, use whichever draws everything
+// biggest: the lot as it is or turned, under either curb. The curb stays on top: with it, the board is nearly square, so
+// turning all of it would gain next to nothing.
     function setLevel() {
-        const size = (cols, rows) => Math.min(innerWidth / across(cols), (innerHeight - BARS) / down(rows));
-        turned = SMALL_SCREEN.matches && UPRIGHT.matches && size(flat.rows, flat.cols) > size(flat.cols, flat.rows);
+        let best = 0;
+        turned = false;
+        useShape(WIDE);
+        if (SMALL_SCREEN.matches && UPRIGHT.matches)
+            for (const o of [WIDE, NARROW])
+                for (const turn of [false, true]) {
+                    const [cols, rows] = turn ? [flat.rows, flat.cols] : [flat.cols, flat.rows],
+                        size = Math.min(innerWidth / across(cols, o), (innerHeight - BARS) / down(rows, o));
+                    if (size > best * 1.01) {        // not for a hair
+                        best = size;
+                        turned = turn;
+                        useShape(o);
+                    }
+                }
         arrange();
     }
 
@@ -169,7 +195,7 @@
         level = turned ? R.turn(now) : now;
     }
 
-    const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2;
+    const LX = () => (W() - level.cols * C) / 2;
     const pitch = () => Math.min(88, (W() - 24 - (BAY - 9) * SX / SY) / SPACES);
     const bayX = k => W() / 2 + (k - (SPACES - 1) / 2) * pitch();
 // Parked at a slant, nose to the curb, whatever the length.
@@ -238,22 +264,36 @@
     }
 
 // The line is one path. It starts at the van marker in the middle, runs left along the curb, curves back at the
-// left end while everyone gets smaller, and runs right along the wall to the count of those out of sight.
-    const GAP = 24, SMALL = .64, PILL = 62, stand = () => W() / 2 + 4;
-    let spots = [];   // [x, y, size] for each place in line
+// left end while everyone gets smaller, and runs right along the wall to the count of those out of sight. With a third
+// row, it curves back again at the right end, and the count is at the left.
+    const GAP = 24, SMALL = .64, PILL = 62, stand = () => W() / 2 + (shape === NARROW ? -16 : 4);
+    let spots = [], pillAt = [0, 0];   // [x, y, size] for each place in line, and where the count goes
     function layLine() {
-        const y1 = LINE_Y, y0 = BACK_Y, r = (y1 - y0) / 2, left = r + 24, front = stand() - left, bend = Math.PI * r,
-            end = W() - PILL - 26;
+        const [y1, y0, y2] = shape.rows, r = (y1 - y0) / 2, left = r + 24, front = stand() - left, bend = Math.PI * r, r2 = (y0 - y2) / 2,
+            right = W() - (y2 ? r2 + 14 : PILL + 26), back = right - left, bend2 = Math.PI * r2, end = PILL + 26;
+        const spot = (d, size) => {
+            if (d < front)
+                return [stand() - d, y1, size];
+            if ((d -= front) < bend)
+                return [left - r * Math.sin(d / r), (y0 + y1) / 2 + r * Math.cos(d / r), size];
+            if ((d -= bend) <= back)
+                return [left + d, y0, size];
+            if (!y2)
+                return null;
+            if ((d -= back) < bend2)
+                return [right + r2 * Math.sin(d / r2), (y0 + y2) / 2 + r2 * Math.cos(d / r2), size];
+            d -= bend2;
+            return right - d >= end ? [right - d, y2, size] : null;
+        };
         spots = [];
-        for (let d = 0; ;) {
-            const t = Math.min(1, Math.max(0, (d - front + 80) / (bend + 160))),
-                size = 1 - (1 - SMALL) * t * t * (3 - 2 * t), a = (d - front) / r;
-            const p = d < front ? [stand() - d, y1, size] : d < front + bend ? [left - r * Math.sin(a), (y0 + y1) / 2 + r * Math.cos(a), size] : [left + d - front - bend, y0, size];
-            if (p[0] > end && p[1] === y0)
+        for (let d = 0, p; ; d += GAP * p[2]) {
+            const t = Math.min(1, Math.max(0, (d - front + 80) / (bend + 160)));
+            if (!(p = spot(d, 1 - (1 - SMALL) * t * t * (3 - 2 * t))))
                 break;
             spots.push(p);
-            d += GAP * size;
         }
+        const last = spots.at(-1);
+        pillAt = [y2 ? last[0] - 14 - PILL : last[0] + 14, last[1] - 12];
     }
 
     const person = q => {
@@ -417,7 +457,7 @@
 <path d="M20 ${LANE}H${w - 20}" stroke="var(--mark)" stroke-width="2.5" stroke-dasharray="14 12" opacity=".55"/>
 ${bays}<rect x="${lx}" y="${TOP}" width="${lw}" height="${lh}" rx="5" fill="var(--lot)"/><path d="${grid}" stroke="var(--mark)" stroke-width="1.5" opacity=".35"/>
 ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
-<g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g><g id="spots"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${spots.at(-1)[0] + 14} ${BACK_Y - 12})"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
+<g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g><g id="spots"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${pillAt})"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
         const at = (sel, ids) => {
             svg.querySelector(sel).innerHTML = ids.map(vehicle).join('');
         }, all = level.vehicles.map((_, i) => i), bayed = s.bays.filter(Boolean).map(b => b.v);
@@ -1346,7 +1386,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         plain();
         $('box').innerHTML = html;
         $('over').hidden = false;
-        $('box').querySelector('button:not(:disabled)').focus({preventScroll: true});
+        $('box').querySelector('button:not(:disabled, #nd)').focus({preventScroll: true});
     }
 
     function hide() {

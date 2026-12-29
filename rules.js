@@ -1,5 +1,6 @@
 // Where's My Ride? game rules, level generator and solver. No drawing code here.
 // Works in the browser (global Rules) and in Node (require).
+'use strict';   // also needed by Safari 17.0, which otherwise loses track of the variables in this block
 {
     const Z = Math.SQRT1_2;                            // direction a = 0..7, clockwise from right in 45 degree steps
     const DX = [1, Z, 0, -Z, -1, -Z, 0, Z], DY = [0, Z, 1, Z, 0, -Z, -1, -Z];

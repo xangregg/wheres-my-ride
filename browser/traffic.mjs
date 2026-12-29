@@ -3,9 +3,11 @@
 //
 //   npm install            (once; uses the Chrome you already have)
 //   npm run test:browser              levels 5, 8, 11, 12 and 13, then 8 and 11 with valet moves along the way,
-//                                     2, 6 and 8 on a phone (8 turns the lot), and 6 and 9 with the paid spaces in use
+//                                     2, 6 and 8 on a phone (8 turns the lot), 8 on a tall phone,
+//                                     and 6 and 9 with the paid spaces in use, 9 also on a tall phone
 //   npm run test:browser -- 20 21v 3p 5h  other levels; v adds the valet moves, p plays on a phone-sized board,
-//                                     h plays on Hard and fills both paid spaces
+//                                     t on a taller one, where the loading spaces are steeper and closer together,
+//                                     h plays on Hard and fills both paid spaces. They combine: 9ht
 //
 // Set CHROME_PATH to use another Chromium-based browser.
 import {chromium} from 'playwright-core';
@@ -19,9 +21,9 @@ tab.on('pageerror', e => errors.push(String(e)));
 await tab.goto(page);
 
 let failed = false;
-for (const name of levels.length ? levels : ['5', '8', '11', '12', '13', '8v', '11v', '2p', '6p', '8p', '6h', '9h']) {
-    const n = parseInt(name), valet = name.endsWith('v'), hard = name.endsWith('h');
-    await tab.setViewportSize(name.endsWith('p') ? {width: 390, height: 664} : {width: 1000, height: 800});
+for (const name of levels.length ? levels : ['5', '8', '11', '12', '13', '8v', '11v', '2p', '6p', '8p', '8t', '6h', '9h', '9ht']) {
+    const n = parseInt(name), valet = name.includes('v'), hard = name.includes('h');
+    await tab.setViewportSize(name.includes('p') ? {width: 390, height: 664} : name.includes('t') ? {width: 393, height: 852} : {width: 1000, height: 800});
     await tab.evaluate(([n, mode]) => {
         const key = 'loading-zone-1', save = JSON.parse(localStorage.getItem(key));
         Object.assign(save, {name: 'First game', mode, n, max: n, ended: 0, coins: 9000, fast: true, ach: {}, game: null});

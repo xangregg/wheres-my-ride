@@ -717,6 +717,26 @@ const checks = {
         return tab;
     },
 
+    async 'tall phone: the board narrows, so that the lot fills most of the width, with as many riders in sight'() {
+        const look = async viewport => {
+            const tab = await open({n: 8, coins: 200}, {device: {...PHONE, viewport}});
+            return [tab, await tab.evaluate(() => ({
+                lot: document.querySelector('#scene rect[fill="var(--lot)"]').getBoundingClientRect().width / innerWidth,
+                riders: document.querySelectorAll('#line .man').length,
+                tall: document.documentElement.scrollHeight
+            }))];
+        };
+        const [, short] = await look({width: 393, height: 659}), [tab, tall] = await look({width: 393, height: 852});
+        assert.ok(tall.lot > .65 && tall.lot > short.lot * 1.2, JSON.stringify([short, tall]));
+        assert.ok(tall.riders >= short.riders, JSON.stringify([short, tall]));
+        assert.ok(tall.tall <= 852);
+        await tab.tap('#quick [data-for=hold]');
+        await tab.tap('#quick [data-for=hold]');
+        const {game} = await saved(tab);
+        assert.ok(game.s.aside);
+        return tab;
+    },
+
     async 'a long high scores list scrolls by itself, and the buttons stay in view'() {
         const scores = Array.from({length: 14}, (_, i) => ({date: i + 1, name: 'Thornbury Convention Center', mode: 'medium', level: 20 - i, restarts: 1, ppl: 1, coins: 1}));
         for (const [width, height] of [[1000, 760], [1000, 1100], [1400, 700], [700, 760], [390, 664]])
