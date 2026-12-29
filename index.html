@@ -53,7 +53,7 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
 .price{display:flex;flex:none;gap:5px;align-items:center;font-weight:900}.price .coin{width:14px;height:14px;border-width:2px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row button{display:block;min-height:44px;text-align:center;font-weight:700;padding:8px}
-#achs,#restart,#end{grid-column:1/-1}.row #restart svg{display:none}.row b{font-weight:inherit}#ach{list-style:none;margin:0;padding:0;text-align:left;line-height:1.3;columns:2;column-gap:28px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px;break-inside:avoid;padding:5px 0}@media(max-width:560px){#ach{columns:1}}
+#achs,#restart,#end{grid-column:1/-1}#ach{list-style:none;margin:0;padding:0;text-align:left;line-height:1.3;columns:2;column-gap:28px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px;break-inside:avoid;padding:5px 0}@media(max-width:560px){#ach{columns:1}}
 #ach span{color:var(--soft);font-size:13px;grid-column:1}#ach .got b:first-child::after{content:" ✓"}
 #repo{place-self:center;padding:6px 12px;font-size:13px;color:inherit;text-underline-offset:2px}#repo:focus-visible{outline:3px solid var(--ink)}
 #over{position:absolute;inset:0;display:grid;place-items:safe center center;background:#0b1a1066;border-radius:18px;padding:12px}#over[hidden]{display:none}
@@ -87,35 +87,36 @@ tr:has(.again){cursor:pointer}@media(hover:hover){tr:has(.again):hover td{backgr
 #pad *{transition:fill .12s,stroke .12s}.man{transition:transform .13s linear,opacity .13s linear}
 svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 @media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}#scene{max-height:none}#over{position:fixed;z-index:5;border-radius:0}#box{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}aside{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:26px}#status{flex:none;margin-left:auto;gap:22px;padding:0}.row,#repo{grid-column:1/-1}}
-@media(max-width:520px){#say p{font-size:13px;padding:5px 12px}aside>button{min-height:98px}}
-@media(max-width:420px){aside button{grid-template-columns:26px 1fr auto;padding:8px}aside button svg{width:26px}h1{width:100%}}
 #sound{display:grid;grid-template-columns:auto;place-content:center}#sound svg{grid-row:auto;width:28px;height:28px}#sound[aria-pressed=true] .slash,#sound[aria-pressed=false] .waves{display:none}
 /* Phones: ui.js puts the class small on the page (see SMALL there). */
 #quick,#box .mode{display:none}
 .small body{-webkit-tap-highlight-color:transparent}
-.small #app{padding:0 0 20px;gap:8px}.small h1{display:none}
-.small header{margin:0;align-items:center;flex-wrap:nowrap;gap:10px;padding:6px 8px 0}.small #status{display:contents}.small #lv{order:-1}.small #purse{order:1}.small #lv,.small #purse{min-height:36px;line-height:36px;font-size:18px;font-weight:900;white-space:nowrap;color:light-dark(#163019,#eef6ee)}.small #gname{flex:1;padding-top:2px;font-size:14px;line-height:1.15}
+.small #app{padding:0 0 6px;gap:6px}.small h1{display:none}
+.small header{margin:0;align-items:center;flex-wrap:nowrap;gap:10px;padding:4px 8px 0}.small #status{display:contents}.small #lv{order:-1}.small #purse{order:1}.small #lv,.small #purse{min-height:36px;line-height:36px;font-size:18px;font-weight:900;white-space:nowrap;color:light-dark(#163019,#eef6ee)}.small #gname{flex:1;padding-top:2px;font-size:14px;line-height:1.15}
 .small #say{left:8px;right:8px;bottom:auto;top:var(--road-y);max-width:none;transform:translateY(calc(-50% - 5px));justify-items:center}.small #say p{font-size:13px;padding:5px 13px;text-align:center;text-wrap:balance}.small #say p:not(:last-child){display:none}
 .small #quick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 6px}
-#quick button{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--card);border-radius:10px;padding:5px 0;min-height:54px}#quick button[hidden]{display:none}#quick svg{width:28px;height:28px}#quick .price{font-size:14px;line-height:1;gap:3px}#quick .coin{width:10px;height:10px}
+#quick button{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--card);border-radius:10px;padding:5px 0;min-height:54px}#quick button[hidden]{display:none}#quick [aria-disabled=true]{opacity:.45}#menu{grid-column:7}#quick svg{width:28px;height:28px}#quick .price{font-size:14px;line-height:1;gap:3px}#quick .coin{width:10px;height:10px}
 #quick [aria-pressed=true]{outline:3px solid #ffc62e}
 .small #box{padding:20px 16px}.small #box td,.small #box th{padding:6px 4px}.small #box .mode{display:block}.small #box :is(td,th):nth-child(3){display:none}
-.small aside{padding:0 8px}
-@media(orientation:landscape){.small #app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:8px 0}.small header,.small #quick,.small aside{grid-column:2}.small #stage{grid-column:1;grid-row:1/4;position:sticky;top:0;z-index:1}.small #scene{width:auto;height:100vh;height:100dvh;max-width:62vw}}
+.small aside{padding:0 8px}.small aside>button{display:none}
+/* Upright, the board takes all the height that the header and the row leave: 112px, which is BARS in ui.js. The menu opens over its corner. */
+@media(orientation:portrait){.small #app{align-content:start}.small #scene{max-height:calc(100vh - 112px);max-height:calc(100dvh - 112px)}
+.small aside{display:none;grid-column:1;grid-row:2;place-self:end;z-index:2;width:min(270px,100%);margin:0 6px;padding:10px;background:var(--lawn);border-radius:16px;box-shadow:0 4px 18px #0006}.small aside.open{display:grid}.small #stage{grid-row:2;grid-column:1}}
+@media(orientation:landscape){.small #app{padding:0;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:8px 0}.small header,.small #quick,.small aside{grid-column:2}.small #menu{display:none}.small #stage{grid-column:1;grid-row:1/4;position:sticky;top:0;z-index:1}.small #scene{width:auto;height:100vh;height:100dvh;max-width:62vw}}
 </style></head>
 <body><div id="app">
 <header><h1>Where’s My Ride?</h1>
 <span id="gname"></span><div id="status"><div id="lv">Level 1</div><div id="purse"><span class="coin"></span><span id="coins" aria-label="Coins">0</span></div></div></header>
 <main id="stage"><svg id="scene" role="group" aria-label="Parking lot"></svg><div id="say" role="log" aria-live="polite" aria-label="Messages"></div><div id="over" hidden><div id="box" tabindex="-1" role="dialog" aria-labelledby="bt"></div></div></main>
 <div id="quick" role="group" aria-label="Power-ups"></div>
-<aside>
+<aside id="more-menu">
 <button id="hold"><svg viewBox="0 0 34 34"><rect x="13" y="4" width="19" height="26" rx="4" fill="#ffc62e55" stroke="#d99400" stroke-width="2" stroke-dasharray="4 3"/><circle cx="22.5" cy="11.5" r="4.5" fill="#2b7de0"/><circle cx="22.5" cy="22.5" r="4.5" fill="#2b7de0"/><path d="M1 17h8m-3.5-3.5L9 17l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Waiting area</b><span class="price"><i class="coin"></i></span><small id="holdn">Set the front group aside</small></button>
 <button id="swap" aria-pressed="false"><svg viewBox="0 0 34 34"><rect x="2" y="5" width="10" height="24" rx="3" fill="#2fa35a"/><rect x="22" y="5" width="10" height="24" rx="3" fill="#823caa"/><path d="M13.5 13h7m-2.5-3 3 3-3 3M20.5 21h-7m2.5-3-3 3 3 3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><b>Color swap</b><span class="price"><i class="coin"></i></span><small>Two of the same size</small></button>
 <button id="shuffle"><svg viewBox="0 0 34 34"><rect x="2" y="4" width="17" height="11" rx="3" fill="#e8402a"/><rect x="15" y="19" width="17" height="11" rx="3" fill="#2b7de0"/><path d="M23 8c5 0 6 3 6 7m-3-3 3 4 3-4M11 27c-5 0-6-3-6-7m-3 3 3-4 3 4" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Color shuffle</b><span class="price"><i class="coin"></i></span><small>Repaint the lot</small></button>
 <button id="lift" aria-pressed="false"><svg viewBox="0 0 34 34"><path d="M3 7h28M17 7v5" stroke="currentColor" stroke-width="3"/><path d="M7 18c0-4 4-6 10-6 7 0 9 3 9 7s-3 5-9 5-10-2-10-6z" fill="#f28c1c"/><path d="M26 17h6M17 24v7" stroke="currentColor" stroke-width="2.5"/></svg><b>Airlift</b><span class="price"><i class="coin"></i></span><small>Lift out a blocked vehicle</small></button>
 <button id="valet" aria-pressed="false"><svg viewBox="0 0 34 34"><rect x="9" y="11" width="16" height="12" rx="3.5" fill="#2fa35a"/><path d="M13 13.5v7M21 13.5v7" stroke="#26384a" stroke-width="2.5"/><path d="M5.5 13 1.5 17l4 4M28.5 13l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Valet</b><span class="price"><i class="coin"></i></span><small>Move a vehicle up or back</small></button>
 <button id="peek" hidden><svg viewBox="0 0 34 34"><path d="M2 17q15-19 30 0-15 19-30 0z" fill="#fff" stroke="currentColor" stroke-width="2.5"/><circle cx="17" cy="17" r="6" fill="#2b7de0"/><circle cx="17" cy="17" r="2.5" fill="#1d2b22"/></svg><b>Peek</b><span class="price" id="peekp"><i class="coin"></i></span><small id="peekn"></small></button>
-<div class="row"><button id="sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 34 34"><path d="M5 13h6l8-7v22l-8-7H5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path class="waves" d="M23.5 12.5q3.5 4.5 0 9M27.5 8q7 9 0 18"/><path class="slash" d="M5 4 29 30" stroke="var(--card)" stroke-width="8"/><path class="slash" d="M5 4 29 30"/></g></svg></button><button id="fast" aria-pressed="false">Speed 1×</button><button id="achs">Achievements <span id="achn"></span></button><button id="restart"><svg viewBox="0 0 34 34"><path d="M7.6 21.4A10 10 0 1 0 9.3 11.6M7 5.5V13.5H15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Restart level</b></button><button id="end">End game</button></div>
+<div class="row"><button id="sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 34 34"><path d="M5 13h6l8-7v22l-8-7H5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path class="waves" d="M23.5 12.5q3.5 4.5 0 9M27.5 8q7 9 0 18"/><path class="slash" d="M5 4 29 30" stroke="var(--card)" stroke-width="8"/><path class="slash" d="M5 4 29 30"/></g></svg></button><button id="fast" aria-pressed="false">Speed 1×</button><button id="achs">Achievements <span id="achn"></span></button><button id="restart">Restart level</button><button id="end">End game</button></div>
 <a id="repo" href="https://github.com/xangregg/wheres-my-ride">Source on GitHub</a>
 </aside></div>
 <script src="rules.js"></script><script src="ui.js"></script></body></html>

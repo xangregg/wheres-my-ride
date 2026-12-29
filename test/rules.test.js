@@ -191,6 +191,18 @@ test('special nights take turns from level 6, and leave the other levels alone',
     }
 });
 
+test('a turned lot is the same puzzle', () => {
+    for (const n of LEVELS) {
+        const level = levelFor(n), turned = R.turn(level);
+        assert.deepEqual([turned.cols, turned.rows], [level.rows, level.cols]);
+        assert.deepEqual(R.place(turned, {}).blockers, level.blockers, `level ${n}`);      // worked out again from the new places
+        turned.vehicles.forEach((v, i) => {
+            const [x, y] = R.turnBack(turned, [v.x, v.y]), w = level.vehicles[i];
+            assert.ok(Math.hypot(x - w.x, y - w.y) < 1e-9, `level ${n}`);
+        });
+    }
+});
+
 test('a valet move keeps the lot sound', () => {
     let moves = 0, reached = 0;
     for (const n of LEVELS.slice(3, 40)) {

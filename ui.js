@@ -53,9 +53,12 @@
     ];
     const $ = id => document.getElementById(id), svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
-// Phones, upright or on their side, get a layout of their own: the board edge to edge, messages in the road, and a row of small power-up buttons.
+// Phones, upright or on their side, get a layout of their own: the board edge to edge, messages in the road, a row of small
+// power-up buttons instead of the full ones, and, when upright, a menu for the rest.
     const SMALL_SCREEN = matchMedia('(max-width: 600px), (max-width: 950px) and (max-height: 500px)');
     const TAP = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
+    const UPRIGHT = matchMedia('(orientation: portrait)');
+    const BARS = 112;                  // px of an upright phone's screen that the board can't use. The same number is in the styles
     const REACH = 14;                  // px a finger may miss a vehicle by
     const sizeUp = () => document.documentElement.classList.toggle('small', SMALL_SCREEN.matches);
     sizeUp();
@@ -80,7 +83,9 @@
     });   // spoiled: restarted or used a power-up in this level. start: what a restart puts back, {n, coins, used}
     let save = {...fresh('First game', 'medium'), sound: false, fast: false};
     let scores = [];
-    let level;
+    let level;                         // as it is drawn: with valet moves, and turned on some phones
+    let flat;                          // as it was made
+    let turned = false;
     let s;
     let moved;
     let peek = false;
@@ -95,7 +100,7 @@
     let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
     let armed = '';                    // the small button that was tapped once and is waiting for a second tap
     let asked = null;                  // {i, t}: the vehicle that was offered a paid space, and when
-    let at = {};                       // where a valet has put vehicles in this level: index to [x, y]
+    let at = {};                       // where a valet has put vehicles in this level: index to [x, y], as if the lot had not been turned
 
     const store = () => {
         save.game = {gen: R.GEN, n: save.n, s, moved, peek, paid, at};
@@ -148,7 +153,22 @@
 
 // ---------- geometry ----------
 // 560 is room for the loading spaces, however small the lot is. A wider board would shrink sooner in a narrow window.
-    const W = () => Math.max(level.cols * C + 2 * ROAD, 560), H = () => TOP + level.rows * C + ROAD;
+    const across = cols => Math.max(cols * C + 2 * ROAD, 560), down = rows => TOP + rows * C + ROAD;
+    const W = () => across(level.cols), H = () => down(level.rows);
+
+// The lot is wider than it is deep, and an upright phone is the other way around. Turn the lot there if that makes everything
+// bigger. The curb stays on top: with it, the board is nearly square, so turning all of it would gain next to nothing.
+    function setLevel() {
+        const size = (cols, rows) => Math.min(innerWidth / across(cols), (innerHeight - BARS) / down(rows));
+        turned = SMALL_SCREEN.matches && UPRIGHT.matches && size(flat.rows, flat.cols) > size(flat.cols, flat.rows);
+        arrange();
+    }
+
+    function arrange() {
+        const now = Object.keys(at).length ? R.place(flat, at) : flat;
+        level = turned ? R.turn(now) : now;
+    }
+
     const LX = () => (W() - level.cols * C) / 2, LANE = Q + BAY + AVE / 2 - 2, BAYY = Q + BAY / 2 + 2;
     const pitch = () => Math.min(88, (W() - 24 - (BAY - 9) * SX / SY) / SPACES);
     const bayX = k => W() / 2 + (k - (SPACES - 1) / 2) * pitch();
@@ -1032,8 +1052,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         const v = level.vehicles[i], from = home(v);
         pay('valet');
-        level = spot.level;
-        at[i] = spot.to;
+        at[i] = turned ? R.turnBack(level, spot.to) : spot.to;
+        arrange();
         setPick('');
         render();
         store();
@@ -1264,23 +1284,25 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         mirror();
     }
 
-// The small buttons for phones copy the full ones below them: just the picture and the price.
-    const QUICK = ['restart', 'hold', 'swap', 'shuffle', 'lift', 'valet', 'peek'];
+// The small buttons for phones stand in for the full ones, which are hidden there: just the picture and the price.
+    const QUICK = ['hold', 'swap', 'shuffle', 'lift', 'valet', 'peek'];
     const AT_ONCE = ['hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
     function mirror() {
         for (const k of QUICK) {
             const b = $('quick').querySelector(`[data-for=${k}]`), full = $(k);
             b.hidden = full.hidden;
-            b.disabled = full.disabled;
+            b.setAttribute('aria-disabled', full.disabled);      // it can still be tapped, to say what it is
             b.setAttribute('aria-pressed', armed === k || full.getAttribute('aria-pressed') === 'true');
-            if (k in PRICE)
-                b.querySelector('span').textContent = k === 'peek' && paid ? 0 : PRICE[k];
+            b.querySelector('span').textContent = k === 'peek' && paid ? 0 : PRICE[k];
         }
     }
 
     function quick(k) {
         if (!$('over').hidden)
             return;
+        const what = `${$(k).querySelector('b').textContent}: ${$(k).querySelector('small').textContent.toLowerCase()}.`;
+        if ($(k).disabled)
+            return say(what);
         if (!AT_ONCE.includes(k) || armed === k || k === 'peek' && paid) {
             if (armed)
                 setPick('');
@@ -1289,7 +1311,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         setPick('');
         armed = k;
         mirror();
-        say(`${$(k).querySelector('b').textContent}: ${$(k).querySelector('small').textContent.toLowerCase()}. ${TAP} again to use it.`, 'ask');
+        say(`${what} ${TAP} again to use it.`, 'ask');
+    }
+
+// On an upright phone, the buttons that aren't power-ups are in a menu above the row of small ones.
+    function menu(open) {
+        $('more-menu').classList.toggle('open', open);
+        $('menu').setAttribute('aria-expanded', open);
     }
 
     function plain() {
@@ -1558,7 +1586,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function load(n, game) {
         save.n = n;
-        level = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1], SPACES - MODES[save.mode][1]);
+        level = flat = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1], SPACES - MODES[save.mode][1]);
         moved = paid = peek = false;
         s = R.start(level);
         at = {};
@@ -1572,8 +1600,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         save.start ??= {n, coins: save.coins, used: {...save.used}};
         while (s.bays.length < SPACES)
             s.bays.push(null);       // saved when a board had fewer
-        if (Object.keys(at).length)
-            level = R.place(level, at);
+        setLevel();
         setPick('');
         hide();
         render();
@@ -1807,19 +1834,34 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     for (const k in PRICE)
         $(k).querySelector('.price').append(PRICE[k]);
-    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}${k in PRICE ? '<b class="price"><i class="coin"></i><span></span></b>' : ''}</button>`).join('');
+    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i><span></span></b></button>`).join('')
+        + '<button type="button" id="menu" aria-label="More" aria-expanded="false" aria-controls="more-menu"><svg viewBox="0 0 34 34"><path d="M7 17h.01M17 17h.01M27 17h.01" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></button>';
     $('quick').onclick = e => {
-        const b = e.target.closest('button');
+        const b = e.target.closest('[data-for]');
         if (b)
             quick(b.dataset.for);
     };
-    boot();
-// Turning a phone changes the size of the board.
-    SMALL_SCREEN.addEventListener('change', () => {
-        sizeUp();
-        setPick('');
-        render();
+// Any tap closes the menu, except on sound and speed, which show their new setting there.
+    addEventListener('click', e => {
+        if (e.target.closest('#menu'))
+            menu($('menu').getAttribute('aria-expanded') !== 'true');
+        else if (!e.target.closest('#sound, #fast'))
+            menu(false);
     });
+    addEventListener('keydown', e => {
+        if (e.key === 'Escape')
+            menu(false);
+    });
+    boot();
+// Turning a phone changes the size of the board, and may turn the lot.
+    for (const screen of [SMALL_SCREEN, UPRIGHT])
+        screen.addEventListener('change', () => {
+            sizeUp();
+            menu(false);
+            setPick('');
+            setLevel();
+            render();
+        });
     addEventListener('resize', () => {
         if ($('box').classList.contains('jam'))
             aboveLot();

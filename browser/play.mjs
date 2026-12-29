@@ -636,19 +636,84 @@ const checks = {
         return tab;
     },
 
-    async 'phone: the board is full width, the row is on screen, and nothing scrolls sideways'() {
+    async 'phone: the board is full width, the row is on screen, and nothing scrolls'() {
         let tab;
         for (const [width, height] of [[390, 664], [320, 568], [844, 390]]) {
             tab = await open({n: 11}, {device: {...PHONE, viewport: {width, height}}});
             const r = await tab.evaluate(() => {
                 const board = document.querySelector('#scene').getBoundingClientRect(), row = document.querySelector('#quick').getBoundingClientRect();
-                return {width: board.width, bottom: Math.max(row.bottom, board.bottom), page: document.documentElement.scrollWidth};
+                return {width: board.width, bottom: Math.max(row.bottom, board.bottom), page: document.documentElement.scrollWidth, tall: document.documentElement.scrollHeight};
             });
             if (width < height)
                 assert.equal(r.width, width);
             assert.ok(r.bottom <= height + 1, `${width}x${height}: ends at ${r.bottom}`);
             assert.ok(r.page <= width, `${width}x${height}: ${r.page} wide`);
+            assert.ok(r.tall <= height, `${width}x${height}: ${r.tall} tall`);
         }
+        return tab;
+    },
+
+    async 'phone: the menu holds the other buttons, and closes on a choice or a tap outside'() {
+        const tab = await open({n: 8}, {device: PHONE}), shown = () => tab.isVisible('#more-menu');
+        assert.equal(await shown(), false);
+        await tab.tap('#menu');
+        for (const id of ['sound', 'fast', 'achs', 'restart', 'end', 'repo'])
+            assert.ok(await tab.isVisible(`#${id}`), id);
+        assert.equal(await tab.isVisible('#hold'), false);
+        await tab.tap('#fast');                  // shows its new setting, so the menu stays
+        assert.ok(await shown());
+        assert.equal(await tab.textContent('#fast'), 'Speed 1×');
+        await tab.tap('#gname');
+        assert.equal(await shown(), false);
+        await tab.tap('#menu');
+        await tab.tap('#end');
+        assert.equal(await shown(), false);
+        assert.ok(await tab.isVisible('#ey'));
+        return tab;
+    },
+
+    async 'phone: a small button that is off still says what it is'() {
+        const tab = await open({n: 11, coins: 0}, {device: PHONE});
+        await tab.locator('#quick [data-for=lift]').dispatchEvent('click');
+        assert.match(await said(tab), /^Airlift: lift out a blocked vehicle\.$/);
+        return tab;
+    },
+
+    async 'phone: the lot turns when that makes it bigger, and a valet move carries over to the other way around'() {
+        const tab = await open({n: 11, coins: 100, fast: true}, {device: PHONE});
+        const lot = () => tab.evaluate(() => {
+            const b = document.querySelector('#scene rect[fill="var(--lot)"]').getBBox();
+            return b.height > b.width ? 'tall' : 'wide';
+        });
+        assert.equal(await lot(), 'tall');
+        const {i, way, to} = await tab.evaluate(() => {
+            const level = Rules.makeLevel(11, 0, 5), s = Rules.start(level);
+            for (const i of level.vehicles.keys())
+                if (level.vehicles[i].under < 0)
+                    for (const p of Rules.valet(level, s, i).spots)
+                        return {i, way: p.way, to: p.to};
+        });
+        await tab.tap('#quick [data-for=valet]');
+        await click(tab, `.veh[data-i="${i}"]`);
+        await click(tab, `.spot[data-way="${way}"] .go`);
+        await tab.waitForTimeout(700);
+        const {at} = (await saved(tab)).game;       // saved as if the lot had not been turned
+        assert.ok(Math.hypot(at[i][0] - to[0], at[i][1] - to[1]) < .06, `${at[i]} and ${to}`);
+        const before = await place(tab, i);
+        await reload(tab);
+        assert.deepEqual(await place(tab, i), before);
+        await tab.setViewportSize({width: 844, height: 390});
+        await tab.waitForTimeout(200);
+        assert.equal(await lot(), 'wide');
+        await tab.setViewportSize({width: 390, height: 664});
+        await tab.waitForTimeout(200);
+        assert.deepEqual(await place(tab, i), before);
+
+        const small = await open({n: 1}, {device: PHONE});
+        assert.equal(await small.evaluate(() => {
+            const b = document.querySelector('#scene rect[fill="var(--lot)"]').getBBox();
+            return b.width > b.height;
+        }), true);
         return tab;
     },
 

@@ -200,6 +200,20 @@
         vehicles: level.vehicles.map((v, i) => at[i] ? {...v, x: at[i][0], y: at[i][1]} : v)
     }, GRAZE);
 
+// The same lot turned a quarter clockwise, for a tall screen. What blocks what is copied, not worked out again, so rounding
+// can't make a turned level play differently. turnBack takes a place in the turned lot to where it is in the original.
+    const turn = level => {
+        const {cols, rows} = level;
+        return {
+            ...level,
+            cols: rows,
+            rows: cols,
+            vehicles: level.vehicles.map(v => ({...v, x: rows - v.y, y: v.x, a: (v.a + 2) % 8})),
+            decks: level.decks.map(d => ({...d, x: rows - d.y - d.h, y: d.x, w: d.h, h: d.w}))
+        };
+    };
+    const turnBack = (turned, [x, y]) => [y, turned.cols - x];
+
 // Vehicles that block each other in a ring can never leave. Fresh levels have none, and a valet move may not make one.
     function ringed(level, s) {
         const t = {out: s.out.slice()};
@@ -673,6 +687,8 @@
         noOtherMove,
         isEarly,
         place,
+        turn,
+        turnBack,
         ringed,
         rollTo,
         valet,
