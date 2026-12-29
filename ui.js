@@ -511,10 +511,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const inLot = p => p[1] > TOP && p[1] < TOP + level.rows * C && p[0] > LX() && p[0] < LX() + level.cols * C;
     const rest = c => c.path.pose(c.d);
 
-    function clash(c, now, at = c.at, time = c.ms) {
-        const ms = time / pace(), before = c.path ? [...still].filter(o => o.n < c.n) : [];
-        for (let t = 0; t <= ms; t += 10) {
-            const p = at(t / ms),
+// holds: it stops at the end and stands there, so what is already under way has to get past it, whichever was sent first.
+    function clash(c, now, at = c.at, time = c.ms, holds = false) {
+        const ms = time / pace(), last = holds ? Math.max(ms, ...[...trips].map(o => o.t0 + o.time - now)) : ms, before = c.path ? [...still].filter(o => o.n < c.n) : [];
+        for (let t = 0; t <= last; t += 10) {
+            const p = at(Math.min(1, t / ms)),
                 hit = (q, o, room) => !(c.up !== o.up && inLot(p) && inLot(q)) && touch(p, c.len, q, o.len, room);   // decks pass over the lot
             for (const o of trips) {
                 const k = (now + t - o.t0) / o.time;
@@ -555,7 +556,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             if (early.some(([q, o]) => touch(p, c.len, q, o.len, 1.5)))
                 continue;
             const l = leg(c, d);
-            if (!clash(c, now, l.at, l.ms))
+            if (!clash(c, now, l.at, l.ms, true))
                 return d;
         }
         return 0;

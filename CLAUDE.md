@@ -8,7 +8,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
 - `npm test` (seconds): run after any change to `rules.js`.
 - `npm run test:play` (half a minute, needs `npm install` once): run after any change to `ui.js` or `index.html`.
-- `npm run test:browser` (about four minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
+- `npm run test:browser` (about five minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
 - Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone both upright and on its side, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
 
@@ -69,6 +69,7 @@ Color shuffle always leaves a winnable position. Airlift, color swap, valet and 
 - A vehicle only ever waits for vehicles sent earlier (`n`), never later ones.
 - A trip that ends in a hold is marked `stops`, and still counts as an obstacle when it ends.
 - Holding places are never on the avenue, which departing vehicles need.
+- A holding place has to stay clear until every trip under way is over, even trips of vehicles sent later (`holds` in `clash`). Otherwise a vehicle can pull up where another is about to pass.
 
 A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 15 px for a frame or two, and one turning into a bay may brush its neighbor by up to about 6 px. `route` shapes the turns to keep it that low (`EARLY_TURN`, `LOW_TURN`); the traffic test samples frames, so a layout that only just fits can pass by luck. Repeat it when changing sizes. Both are accepted, and the browser test allows for them.
 
