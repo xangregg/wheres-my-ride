@@ -40,13 +40,14 @@
 // All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
+    const BANK = 400;                  // coins, for Rainy day fund
     const HOLE = 2;                    // vehicles to clear out of the way of one that is needed, for Make a hole
     const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
         ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30],
         ['ten', 'Head dispatcher', 'Finish level 10', 60],
-        ['bank', 'Rainy day fund', 'Bank 1,000 coins', 50],
+        ['bank', 'Rainy day fund', `Bank ${BANK} coins`, 50],
         ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50],
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
         ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
@@ -1496,7 +1497,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             add(`Achievement: ${t}`, c);
         };
         ACH.filter(([k]) => met[k]).forEach(pay);
-        if (save.coins >= 1000)                   // checked last: the other rewards can push you over
+        if (save.coins >= BANK)                   // checked last: the other rewards can push you over
             pay(ACH.find(([k]) => k === 'bank'));
         countUses();
         const next = save.max = Math.max(save.max, n + 1), total = rows.reduce((a, r) => a + r[1], 0);
