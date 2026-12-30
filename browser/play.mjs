@@ -990,15 +990,127 @@ const checks = {
             for (const n of [6, 8, 12]) {            // an ordinary score, the best on Medium, and the best of all
                 const small = await end(width, {n, max: n});
                 const bad = await small.evaluate(() => {
-                    const range = document.createRange(), h = document.querySelector('#bt'), box = document.querySelector('.head').getBoundingClientRect();
-                    range.selectNodeContents(h);
-                    return range.getBoundingClientRect().right > document.querySelector('#only').getBoundingClientRect().left || document.querySelector('#share').getBoundingClientRect().right > box.right + .5;
+                    const range = document.createRange(), rect = q => document.querySelector(q).getBoundingClientRect();
+                    range.selectNodeContents(document.querySelector('#bt'));
+                    const h = range.getBoundingClientRect(), only = rect('#only');       // the controls may be beside the title or below it
+                    return h.right > only.left && h.bottom > only.top || rect('#share').right > rect('.head').right + .5 || rect('#share').top !== only.top;
                 });
                 assert.ok(!bad, `${await small.textContent('#bt')} at ${width}`);
                 assert.ok(await small.evaluate(() => new Set([...document.querySelectorAll('#box h2')].map(h => getComputedStyle(h).fontSize)).size === 1), `headings alike at ${width}`);
                 await small.context().close();
             }
         }
+        assert.deepEqual(tab.errors, []);
+        return tab;
+    },
+
+    async 'stats add up finished games, power-ups and achievements, and can be reset'() {
+        const kept = tab => tab.evaluate(() => JSON.parse(localStorage.getItem('loading-zone-stats')));
+        const table = tab => tab.evaluate(() => [...document.querySelectorAll('.stats tbody tr')].map(r => [...r.cells].map(c => c.textContent).join(' ')));
+        const tallies = tab => tab.evaluate(() => Object.fromEntries([...document.querySelectorAll('.tally li')].map(l => [l.children[0].textContent, l.children[1].textContent])));
+        const tab = await open({n: 11, ppl: 1000, restarts: 3});
+        await use(tab, 'valet');
+        await tab.waitForTimeout(REPAINT);
+        await tab.click('#restart');                            // gives it back, so it doesn't count
+        await tab.click('#cy');
+        await use(tab, 'valet');
+        await tab.waitForTimeout(REPAINT);
+        await use(tab, 'valet');
+        await reload(tab);                                      // the uses of an unfinished level are kept
+        assert.deepEqual((await kept(tab)).used, {});
+        await tab.click('#end');
+        await tab.click('#ey');
+        assert.deepEqual((await kept(tab)).used, {valet: 2});
+        assert.deepEqual((await kept(tab)).modes, {medium: {games: 1, levels: 11, ppl: 1000, restarts: 4, topLevel: 11}});
+
+        // A second game, on the same difficulty. Its achievement counts when it is paid.
+        await tab.evaluate(KEY => localStorage.setItem(KEY, JSON.stringify({...JSON.parse(localStorage.getItem(KEY)), name: 'First game', n: 1, max: 1, ended: 0, ppl: 0, restarts: 1, ach: {ten: 1}, game: null, start: null})), KEY);
+        await reload(tab);
+        await rush(tab, 'win');
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        const {ach, ppl} = await saved(tab);
+        delete ach.ten;
+        assert.deepEqual((await kept(tab)).ach, ach);
+        await tab.click('#go');
+        await tab.click('#end');
+        await tab.click('#ey');
+        await tab.fill('#nn', 'My venue');
+        await tab.check('#m-hard', {force: true});
+        await tab.click('#stats');
+        const sum = (1000 + ppl).toLocaleString('en-US');
+        assert.deepEqual(await table(tab), ['Games 0 2 0', 'Average level – 6.5 –', 'Best level – 11 –', `Riders – ${sum} –`, 'Restarts – 5 –']);
+        const shown = await tallies(tab);
+        assert.equal(Object.keys(shown).length, 6 + 1 + 16);
+        assert.deepEqual([shown.Valet, shown.Airlift, shown['Head dispatcher']], ['2', '0', '0']);
+
+        await tab.click('#sk');                                 // the form is as it was
+        assert.equal(await tab.inputValue('#nn'), 'My venue');
+        assert.ok(await tab.isChecked('#m-hard'));
+        await tab.click('#stats');
+        await tab.click('#sx');
+        await tab.click('#xn');
+        assert.equal((await table(tab))[0], 'Games 0 2 0', 'kept');
+        await tab.click('#sx');
+        await tab.click('#xy');
+        assert.equal((await table(tab))[0], 'Games 0 0 0');
+        const {since, ...rest} = await kept(tab);
+        assert.deepEqual(rest, {modes: {}, used: {}, ach: {}});
+        assert.ok(Math.abs(Date.now() - since) < 60000);
+        await tab.click('#sk');
+        assert.equal(await tab.locator('#box tbody tr').count(), 2, 'the high scores stay');
+        assert.equal(await tab.inputValue('#nn'), 'My venue');
+        await tab.click('#nf .big');
+        await tab.waitForSelector('#nf', {state: 'hidden'});
+
+        const park = await open({n: 4});                        // fill the free spaces, then pay for one
+        await rush(park, 'jam');
+        const free = await park.evaluate(KEY => {
+            const {s} = JSON.parse(localStorage.getItem(KEY)).game, level = Rules.makeLevel(4, 0, 5);
+            return s.bays.slice(0, 5).every(Boolean) ? Rules.freeList(level, s)[0] : -1;
+        }, KEY);
+        assert.ok(free >= 0);
+        await click(park, `.veh[data-i="${free}"]`);
+        await park.waitForTimeout(700);                         // a second click counts only after half a second
+        await click(park, `.veh[data-i="${free}"]`);
+        assert.equal(await coins(park), 450);
+        await click(park, '#end');
+        await click(park, '#ey');
+        await park.click('#stats');
+        assert.equal((await tallies(park))['Paid space'], '1');
+        assert.deepEqual(park.errors, []);
+        await park.context().close();
+
+        const small = await open({n: 6, ended: 1}, {device: {...PHONE, viewport: {width: 320, height: 568}}, scores: [{date: 1, name: 'A', mode: 'easy', level: 6, ppl: 9}]});
+        await small.evaluate(() => {
+            const m = {games: 1234, levels: 15000, ppl: 2999999, topLevel: 40};
+            localStorage.setItem('loading-zone-stats', JSON.stringify({since: 1, modes: {easy: m, medium: m, hard: m}}));
+        });
+        await reload(small);
+        await small.click('#stats');
+        assert.ok(await small.evaluate(() => [document.querySelector('#box'), document.querySelector('#box .scroll')].every(e => e.scrollWidth <= e.clientWidth)), 'fits a small phone');
+        assert.deepEqual([...tab.errors, ...small.errors], []);
+        await small.context().close();
+        return tab;
+    },
+
+    async 'a new best is announced for a moment over the high scores, and the heading stays the same'() {
+        const scores = [['medium', 5], ['easy', 9]].map(([mode, level], i) => ({date: i + 1, name: 'A', mode, level, restarts: 0, ppl: 9, coins: 5}));
+        let tab;
+        for (const [n, want] of [[4, ''], [6, 'New best on Medium!'], [10, 'New high score!']]) {
+            await tab?.context().close();
+            tab = await open({n, ppl: 500}, {scores});
+            await click(tab, '#end');
+            await click(tab, '#ey');
+            assert.equal(await tab.textContent('#best'), want);
+            assert.equal(await tab.textContent('#bt'), 'High scores');
+            assert.ok(await tab.evaluate(() => document.querySelector('#share').getBoundingClientRect().top < document.querySelector('#bt').getBoundingClientRect().bottom), 'one row');
+        }
+        await tab.selectOption('#only', 'easy');                 // doesn't wait for the message
+        await tab.waitForFunction(() => !document.querySelector('#best').textContent, null, {timeout: 5000});
+        await tab.selectOption('#only', 'all');
+        assert.equal(await tab.textContent('#best'), '', 'once only');
+        await reload(tab);
+        assert.equal(await tab.textContent('#best'), '');
         assert.deepEqual(tab.errors, []);
         return tab;
     },

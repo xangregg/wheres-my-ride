@@ -33,7 +33,7 @@ Check the traffic in Chrome, about six minutes:
 | `index.html` | The page, its styles and the control panel |
 | `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
 | `sound.js` | The sounds, made with Web Audio. No files |
-| `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores and saving |
+| `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores, stats and saving |
 | `favicon.svg`, `apple-touch-icon.png` | The browser tab icon, and the same one for a phone's home screen |
 | `preview.png` | The picture in link previews |
 | `image/` | The picture shown above |
@@ -47,7 +47,7 @@ Check the traffic in Chrome, about six minutes:
 - **Levels are built backwards from an answer**, so each one can be won with 4 spaces and no power-ups. `level.plan` holds that answer, and the tests replay it. That order exists, but a player can't always work it out: vehicles under a deck and riders far back in the line are out of sight.
 - **The rules run ahead of the animation.** A click updates the game state at once, and `ui.js` then plays back a log of what happened.
 - **Prices, difficulties and achievements** are the constants at the top of `ui.js`.
-- **Saved games and scores** are in the browser's local storage, under `loading-zone-1` and `loading-zone-scores` (the game's first name). Renaming the keys would lose them.
+- **Saved games, scores and stats** are in the browser's local storage, under `loading-zone-1`, `loading-zone-scores` and `loading-zone-stats` (the game's first name). Renaming the keys would lose them.
 
 ## License
 

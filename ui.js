@@ -4,8 +4,9 @@
 // The board from top to bottom: the sidewalk with the line, the loading spaces, the avenue, the lot, and a road around the lot.
 // Every pixel saved above the lot makes the whole board bigger, but traffic needs the room: run the traffic test after a change.
     const R = Rules, C = 40, ROAD = 38, AVE = 64, KEY = 'loading-zone-1',
-        BOARD = 'loading-zone-scores';
+        BOARD = 'loading-zone-scores', STATS = 'loading-zone-stats';
     const SITE = 'https://xangregg.github.io/wheres-my-ride/';     // for shared results: the page itself may be open from a file
+    const BEST = 2500;                 // ms that a new best is announced
     const COPIED = 2000;               // ms the Share button says so
 // Venues that send people to the curb, mostly made up, with names from around Chapel Hill and North Carolina. A game's venue also decides its levels.
     const VENUES = [
@@ -94,6 +95,11 @@
     });   // spoiled: restarted or used a power-up in this level. again: the last level that was restarted. start: what a restart puts back, {n, coins, used}
     let save = {...fresh('First game', 'medium'), sound: false, fast: false};
     let scores = [];
+// Kept for good, apart from the high scores, which drop the lowest games. Games and what they add up to are by difficulty:
+// {games, levels, ppl, restarts, topLevel}. used and ach count how often each power-up or paid space was used and each
+// achievement was earned.
+    const noStats = () => ({since: Date.now(), modes: {}, used: {}, ach: {}});
+    let stats = noStats();
     let level;                         // as it is drawn: with valet moves, and turned on some phones
     let flat;                          // as it was made
     let turned = false;
@@ -1433,7 +1439,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         plain();
         $('box').innerHTML = html;
         $('over').hidden = false;
-        $('box').querySelector('button:not(:disabled, #nd, #share, .again)').focus({preventScroll: true});
+        $('box').querySelector('button:not(:disabled, #nd, #stats, #share, .again)').focus({preventScroll: true});
     }
 
     function hide() {
@@ -1486,11 +1492,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             if (save.ach[k])
                 return;
             save.ach[k] = 1;
+            stats.ach[k] = (stats.ach[k] || 0) + 1;
             add(`Achievement: ${t}`, c);
         };
         ACH.filter(([k]) => met[k]).forEach(pay);
         if (save.coins >= 1000)                   // checked last: the other rewards can push you over
             pay(ACH.find(([k]) => k === 'bank'));
+        countUses();
         const next = save.max = Math.max(save.max, n + 1), total = rows.reduce((a, r) => a + r[1], 0);
         hud();
         sound('win');
@@ -1566,6 +1574,67 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it
     }
 
+// ---------- stats ----------
+    function storeStats() {
+        try { localStorage.setItem(STATS, JSON.stringify(stats)); }
+        catch { /* kept for this visit only */ }
+    }
+
+    function countGame() {
+        const m = stats.modes[save.mode] ??= {games: 0, levels: 0, ppl: 0, restarts: 0, topLevel: 0};
+        m.games++;
+        m.levels += save.max;
+        m.ppl += save.ppl;
+        m.restarts = (m.restarts || 0) + (save.restarts || 0);
+        m.topLevel = Math.max(m.topLevel, save.max);
+        storeStats();
+    }
+
+// Called when a level is over, not at each use, because a restart gives back whatever was paid for.
+    function countUses() {
+        for (const k in uses)
+            if (uses[k])
+                stats.used[k] = (stats.used[k] || 0) + uses[k];
+        storeStats();
+    }
+
+// Opens over the high scores, and puts them back as they were, with whatever was typed for the next game.
+    function openStats() {
+        const behind = [...$('box').childNodes], list = $('box').querySelector('.scroll'), top = list.scrollTop;
+        statsPage(() => {
+            $('box').replaceChildren(...behind);
+            list.scrollTop = top;
+            $('stats').focus({preventScroll: true});
+        });
+    }
+
+    function statsPage(leave) {
+        const rows = [
+            ['Average level', m => (m.levels / m.games).toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})],
+            ['Best level', m => num(m.topLevel)],
+            ['Riders', m => num(m.ppl)],
+            ['Restarts', m => num(m.restarts)]
+        ];
+        const row = (t, cell) => `<tr><th scope="row">${t}</th>${Object.keys(MODES).map(k => `<td>${cell(stats.modes[k])}</td>`).join('')}</tr>`;
+        const table = `<table class="stats"><thead><tr><td></td>${Object.values(MODES).map(([t]) => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${row('Games', m => num(m?.games))}${rows.map(([t, cell]) => row(t, m => m ? cell(m) : '–')).join('')}</tbody></table>`;
+        const tally = (title, rows) => `<h3>${title}</h3><ul class="tally">${rows.map(([t, n]) => `<li class="${n ? '' : 'none'}"><span>${t}</span><b>${num(n)}</b></li>`).join('')}</ul>`;
+        const since = new Date(stats.since).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+        panel(`<h2 id="bt">Stats</h2><p>Since ${since}, in this browser.</p><div class="scroll">${table}`
+            + tally('Power-ups and paid spaces used', [...POWERS.map(k => [$(k).querySelector('b').textContent, stats.used[k]]), ['Paid space', stats.used.space]])
+            + tally('Achievements earned', ACH.map(([k, t]) => [t, stats.ach[k]]))
+            + '</div><div class="pair"><button class="big" id="sk">Back</button><button class="alt" id="sx">Reset stats</button></div>', true);
+        $('sk').onclick = leave;
+        $('sx').onclick = () => {
+            panel('<h2 id="bt">Reset the stats?</h2><p>They all go back to zero, for good. The high scores stay.</p><button class="big" id="xn">Keep them</button><button class="alt" id="xy">Reset stats</button>');
+            $('xn').onclick = () => statsPage(leave);
+            $('xy').onclick = () => {
+                stats = noStats();
+                storeStats();
+                statsPage(leave);
+            };
+        };
+    }
+
     let only = 'all';                             // difficulty shown on the board
     const modeOf = r => MODES[r.mode] ? r.mode : 'hard';      // early scores had no difficulty: all were played with 4 spaces
     const tries = r => r.restarts ?? Infinity;                // not counted in early games, which rank behind the ones that say
@@ -1602,13 +1671,26 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
     }
 
+// Over the high scores for a moment, when the game just finished beat the ones before it. As a heading, it pushed the buttons
+// beside it to another row.
+    function newBest() {
+        const best = ranked(scores), top = list => list.length > 1 && list[0].date === save.ended;
+        const text = top(best) ? 'New high score!' : top(best.filter(r => modeOf(r) === save.mode)) ? `New best on ${MODES[save.mode][0]}!` : '';
+        if (!text)
+            return;
+        const p = $('best');
+        p.classList.remove('bye');
+        p.textContent = text;
+        setTimeout(() => {
+            p.classList.add('bye');
+            setTimeout(() => p.textContent = '', 450);
+        }, BEST);
+    }
+
 // The high scores, with the form for the next game. Shown between games only.
     function board() {
         setPick('');
         const best = ranked(scores);
-        const top = list => list.length > 1 && list[0].date === save.ended,
-            same = best.filter(r => modeOf(r) === save.mode);
-        const title = !scores.length ? 'New game' : top(best) ? 'New high score!' : top(same) ? `New best on ${MODES[save.mode][0]}!` : 'High scores';
         const list = best.filter(r => only === 'all' || modeOf(r) === only),
             mine = list.findIndex(r => r.date === save.ended),
             last = best.find(r => r.date === save.ended);         // the game just finished, also when the filter hides it
@@ -1622,8 +1704,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
             : `<div class="scroll scores">${rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`}</div>`;
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
-        const head = `<h2 id="bt">${title}</h2>`;
-        panel(`${scores.length ? `<div class="head">${head}${filter}${last ? '<button type="button" id="share" title="Copy this game’s result, to paste into a message"><span aria-live="polite">Share</span></button>' : ''}</div>` : head}${table}<form id="nf">${scores.length ? '<h2>Next game</h2>' : '<b>Pick a difficulty</b>'}<div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
+        const head = `<h2 id="bt">${scores.length ? 'High scores' : 'New game'}</h2>`;
+        panel(`${scores.length ? `<div class="head">${head}<div class="tools">${filter}<button type="button" id="stats">Stats</button>${last ? '<button type="button" id="share" title="Copy this game’s result, to paste into a message"><span aria-live="polite">Share</span></button>' : ''}</div></div>` : head}${table}<form id="nf">${scores.length ? '<h2>Next game</h2>' : '<b>Pick a difficulty</b>'}<div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><div class="venue"><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><button type="button" id="nd" title="Today’s venue, the same for everyone">Daily</button></div><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
         if (last)
             $('share').onclick = async () => {
@@ -1634,12 +1716,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const me = $('box').querySelector('.mine');
         if (me)
             me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
-        if (scores.length)
+        if (scores.length) {
+            $('stats').onclick = openStats;
             $('only').onchange = () => {
                 only = $('only').value;
                 board();
                 $('only').focus();
             };
+        }
         const fill = text => {                       // and flash, to show what changed
             const n = $('nn');
             n.value = text;
@@ -1703,13 +1787,16 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             scores.length = Math.min(scores.length, 200);
             try { localStorage.setItem(BOARD, JSON.stringify(scores)); }
             catch { /* shown for this visit only */ }
+            countGame();
         }
+        countUses();
         moved = false;
         only = 'all';
         s = R.start(level);
         render();
         store();
         board();
+        newBest();
     }
 
     function newGame(name, mode) {
@@ -2035,6 +2122,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             save.ended = 1;      // first visit: start with the new game form
         try { scores = JSON.parse(localStorage.getItem(BOARD)) || []; }
         catch { /* no storage */ }
+        try { stats = {...stats, ...JSON.parse(localStorage.getItem(STATS))}; }
+        catch { /* no storage */ }
+        storeStats();                                // so that the date they start from stays
         load(save.n, save.game);
         if (save.ended)
             board();

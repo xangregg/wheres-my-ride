@@ -58,6 +58,9 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
 .row button{display:block;min-height:44px;text-align:center;font-weight:700;padding:8px}
 #achs,#restart,#end{grid-column:1/-1}#ach{list-style:none;margin:0;padding:0;text-align:left;line-height:1.3;columns:2;column-gap:28px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px;break-inside:avoid;padding:5px 0}@media(max-width:560px){#ach{columns:1}}
 #ach span{color:var(--soft);font-size:13px;grid-column:1}#ach .got b:first-child::after{content:" ✓"}
+#box .stats th{position:static}#box .stats tbody th{text-align:left;font-size:inherit;color:inherit}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.pair button{margin:0}
+#box h3{margin:16px 0 4px;font-size:17px;text-align:left}.tally{list-style:none;margin:0;padding:0;columns:2;column-gap:28px;line-height:1.3;font-variant-numeric:tabular-nums}.tally li{display:flex;justify-content:space-between;gap:8px;break-inside:avoid;padding:3px 0;text-align:left}.tally .none{color:var(--soft)}.small .tally{font-size:14px;column-gap:16px}
+@media(max-width:350px){.stats,.small .tally{font-size:13px;column-gap:10px}.tally li{gap:4px}.small #box .stats :is(td,th){padding:6px 2px}}
 #repo{place-self:center;padding:6px 12px;font-size:13px;color:inherit;text-underline-offset:2px}#repo:focus-visible{outline:3px solid var(--ink)}
 #over{position:absolute;inset:0;display:grid;place-items:safe center center;background:#0b1a1066;border-radius:18px;padding:12px}#over[hidden]{display:none}
 #box{background:var(--card);border-radius:18px;padding:22px 24px;width:min(340px,100%);text-align:center;max-height:calc(100vh - 82px);max-height:calc(100dvh - 82px);overflow:auto}
@@ -67,17 +70,18 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
    give no hint of a sixth, so it is drawn here, in the margin of the box. */
 #box .scores{--head:36px;--row:54px;height:calc(var(--head) + 5*var(--row))}#box .scores thead tr{height:var(--head)}#box .scores tbody tr{height:var(--row)}
 @media(pointer:fine){#box .scores{margin-right:-16px;overflow-y:auto;scrollbar-gutter:stable}.scores::-webkit-scrollbar{width:16px}.scores::-webkit-scrollbar-thumb{background:var(--soft);background-clip:padding-box;border:4px solid transparent;border-radius:8px}}
+#best{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1;width:max-content;max-width:calc(100% - 24px);margin:0;padding:14px 26px;border-radius:30px;background:#ffc62e;color:#2b2000;font-size:24px;font-weight:900;text-align:center;box-shadow:0 4px 24px #0006;pointer-events:none;animation:rise .25s ease-out;transition:opacity .4s}#best:empty{display:none}#best.bye{opacity:0}@keyframes rise{from{opacity:0;margin-top:14px}}
 #box:focus{outline:none}#box.early{pointer-events:none}
 #box.jam{width:min(520px,100%);align-self:start;padding:16px 20px}#over:has(.jam){background:#0b1a1033}.jam .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jam .big{margin:0}.jam .alt{margin:0;padding:6px 8px;line-height:1.2;text-wrap:balance}.jam .alt:last-child:nth-child(odd){grid-column:1/-1}
 @media(min-width:901px){#app:has(#over:not([hidden])) aside>button{opacity:.45;cursor:default}}
-#box h2{margin:0 0 10px;font-size:28px;line-height:1.05;font-weight:900}.head{display:flex;align-items:center;gap:10px;margin-bottom:10px}#box .head h2{flex:1;margin:0;text-align:left}#share{flex:none;min-width:104px}#box p{margin:4px 0;display:flex;justify-content:space-between;gap:12px;text-align:left}
+#box h2{margin:0 0 10px;font-size:28px;line-height:1.05;font-weight:900}.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}#box .head h2{flex:1 0 auto;max-width:100%;margin:0;text-align:left}.tools{display:flex;gap:8px}#share{flex:none;min-width:104px}#box p{margin:4px 0;display:flex;justify-content:space-between;gap:12px;text-align:left}
 #box p.t{border-top:2px solid var(--line);padding-top:8px;margin-top:8px;font-weight:900}
 #box.wide{width:min(540px,100%)}#box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#box th{font-size:14px;color:var(--soft);font-weight:700}
-#box td,#box th{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line)}#box td:nth-child(2),#box th:nth-child(2){text-align:left}#box td small{display:block;font-size:13px;color:var(--soft)}#box td:nth-child(4){font-weight:900}#box .mine td{background:#ffc62e55}
+#box td,#box th{padding:6px 6px;text-align:right;border-bottom:1px solid var(--line)}#box .scores :is(td,th):nth-child(2){text-align:left}#box td small{display:block;font-size:13px;color:var(--soft)}#box .scores td:nth-child(4){font-weight:900}#box .mine td{background:#ffc62e55}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--line);border-radius:12px;padding:4px;margin:0 0 10px}.seg button{border-radius:9px;font-weight:700;min-height:40px}.seg button[aria-pressed=true],.pick input:checked+span{background:var(--card);box-shadow:0 1px 3px #0003}
 .pick label{position:relative;cursor:pointer;text-align:center}.pick input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.pick span{display:block;border-radius:9px;padding:6px 2px}.pick input:focus-visible+span{outline:3px solid var(--ink)}.pick small{display:block}
 tr:has(.again){cursor:pointer}@media(hover:hover){tr:has(.again):hover td{background:var(--line)}}#box .again{display:block;padding:0;min-height:0;font-size:13px;text-align:left;color:var(--soft);text-decoration:underline;text-underline-offset:2px}.set{animation:set 1s}@keyframes set{0%,40%{background:#ffc62e88}}
-#nf{display:grid;gap:6px;text-align:left;margin-top:16px}#nf label{font-weight:900}#nf small{font-size:13px;color:var(--soft)}#nf #nn{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:4px 12px}.venue{display:flex;gap:8px}.venue #nn{flex:1;min-width:0}#nd,#share,#only{border:2px solid var(--line);border-radius:10px;min-height:44px;padding:4px 14px;font-weight:700}#only{font:inherit;font-weight:700;color:inherit;background:var(--card);padding:4px 8px;flex:none}#nf h2{margin:8px 0 4px;text-align:left}
+#nf{display:grid;gap:6px;text-align:left;margin-top:16px}#nf label{font-weight:900}#nf small{font-size:13px;color:var(--soft)}#nf #nn{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:4px 12px}.venue{display:flex;gap:8px}.venue #nn{flex:1;min-width:0}#nd,#stats,#share,#only{border:2px solid var(--line);border-radius:10px;min-height:44px;padding:4px 14px;font-weight:700}#only{font:inherit;font-weight:700;color:inherit;background:var(--card);padding:4px 8px;flex:none}#nf h2{margin:8px 0 4px;text-align:left}
 .big{background:var(--go);color:var(--goink);font-weight:900;border-radius:12px;padding:8px 20px;margin-top:12px;width:100%}
 .alt{border:2px solid var(--line);font-weight:700;border-radius:12px;padding:6px 20px;margin-top:8px;width:100%}
 .veh{cursor:pointer;outline:none}.veh:focus-visible .body{stroke:#fff;stroke-width:4}.parked{cursor:default}
@@ -104,9 +108,8 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 .small #quick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 6px}
 #quick button{display:grid;justify-items:center;align-content:center;gap:2px;background:var(--card);border-radius:10px;padding:5px 0;min-height:54px}#quick button[hidden]{display:none}#quick [aria-disabled=true]{opacity:.45}#menu{grid-column:7}#quick svg{width:28px;height:28px}#quick .price{font-size:14px;line-height:1;gap:3px}#quick .coin{width:10px;height:10px}
 #quick [aria-pressed=true]{outline:3px solid #ffc62e}
-.small #box{padding:20px 16px}.small #box :is(.head,#nf) h2{font-size:23px}.small #share{min-width:88px;padding:4px 2px}.small #only{padding:4px 2px}.small .head{gap:6px}
-@media(max-width:350px){.small #box :is(.head,#nf) h2{font-size:17px}}
-.small #box td,.small #box th{padding:6px 4px}.small #box .mode{display:block}.small #box .scores{--row:72px}.small #box :is(td,th):nth-child(3){display:none}
+.small #box{padding:20px 16px}.small #box :is(.head,#nf) h2{font-size:23px}.small #share{min-width:88px;padding:4px 2px}
+.small #box td,.small #box th{padding:6px 4px}.small #box .mode{display:block}.small #box .scores{--row:72px}.small #box .scores :is(td,th):nth-child(3){display:none}
 .small aside{padding:0 8px}.small aside>button{display:none}
 /* Upright, the board takes all the height that the header and the row leave: 112px, which is BARS in ui.js. The menu opens over its corner. */
 @media(orientation:portrait){.small #app{align-content:start}.small #scene{max-height:calc(100vh - 112px);max-height:calc(100dvh - 112px)}
@@ -116,7 +119,7 @@ svg text{font-family:Overpass,"Helvetica Neue",Arial,sans-serif;font-weight:900}
 <body><div id="app">
 <header><h1>Where’s My Ride?</h1>
 <span id="gname"></span><div id="status"><div id="lv">Level 1</div><div id="purse"><span class="coin"></span><span id="coins" aria-label="Coins">0</span></div></div></header>
-<main id="stage"><svg id="scene" role="group" aria-label="Parking lot"></svg><div id="say" role="log" aria-live="polite" aria-label="Messages"></div><div id="over" hidden><div id="box" tabindex="-1" role="dialog" aria-labelledby="bt"></div></div></main>
+<main id="stage"><svg id="scene" role="group" aria-label="Parking lot"></svg><div id="say" role="log" aria-live="polite" aria-label="Messages"></div><div id="over" hidden><div id="box" tabindex="-1" role="dialog" aria-labelledby="bt"></div><p id="best" role="status"></p></div></main>
 <div id="quick" role="group" aria-label="Power-ups"></div>
 <aside id="more-menu">
 <button id="hold"><svg viewBox="0 0 34 34"><rect x="13" y="4" width="19" height="26" rx="4" fill="#ffc62e55" stroke="#d99400" stroke-width="2" stroke-dasharray="4 3"/><circle cx="22.5" cy="11.5" r="4.5" fill="#2b7de0"/><circle cx="22.5" cy="22.5" r="4.5" fill="#2b7de0"/><path d="M1 17h8m-3.5-3.5L9 17l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><b>Waiting area</b><span class="price"><i class="coin"></i></span><small id="holdn">Set the front group aside</small></button>
