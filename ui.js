@@ -1427,7 +1427,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         plain();
         $('box').innerHTML = html;
         $('over').hidden = false;
-        $('box').querySelector('button:not(:disabled, #nd, #share)').focus({preventScroll: true});
+        $('box').querySelector('button:not(:disabled, #nd, #share, .again)').focus({preventScroll: true});
     }
 
     function hide() {
@@ -1612,12 +1612,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             year: 'numeric'
         })}</b><small class="mode">${MODES[modeOf(r)][0]}</small><button type="button" class="again" title="Play this venue again">${esc(r.name)}</button></td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
-        const tabs = [['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<button type="button" data-only="${k}" aria-pressed="${k === only}">${t}</button>`).join('');
+        const filter = `<select id="only" aria-label="Show difficulty">${[['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${t}</option>`).join('')}</select>`;    // a menu, so as not to look like the choice for the next game
         const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
-            : `<div class="seg" role="group" aria-label="Show difficulty">${tabs}</div>` + (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
+            : (rows ? `<div class="scroll"><table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`);
         const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
         const head = `<h2 id="bt">${title}</h2>`;
-        panel(`${last ? `<div class="head">${head}<button type="button" id="share" title="Copy this game’s result, to paste into a message"><span aria-live="polite">Share</span></button></div>` : head}${table}<form id="nf"><b>${scores.length ? 'Next game' : 'Pick a difficulty'}</b><div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
+        panel(`${scores.length ? `<div class="head">${head}${filter}${last ? '<button type="button" id="share" title="Copy this game’s result, to paste into a message"><span aria-live="polite">Share</span></button>' : ''}</div>` : head}${table}<form id="nf">${scores.length ? '<h2>Next game</h2>' : '<b>Pick a difficulty</b>'}<div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><div class="venue"><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><button type="button" id="nd" title="Today’s venue, the same for everyone">Daily</button></div><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
         if (last)
             $('share').onclick = async () => {
@@ -1628,13 +1628,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const me = $('box').querySelector('.mine');
         if (me)
             me.closest('.scroll').scrollTop = me.offsetTop - me.closest('table').tHead.offsetHeight;       // just below the heading
-        $('box').querySelectorAll('[data-only]').forEach(b => {
-            b.onclick = () => {
-                only = b.dataset.only;
+        if (scores.length)
+            $('only').onchange = () => {
+                only = $('only').value;
                 board();
-                $('box').querySelector(`[data-only=${only}]`).focus();
+                $('only').focus();
             };
-        });
         const fill = text => {                       // and flash, to show what changed
             const n = $('nn');
             n.value = text;

@@ -886,6 +886,43 @@ const checks = {
         return tab;
     },
 
+    async 'the high scores filter leaves the next game alone, and the heading row fits on a phone'() {
+        const scores = ['easy', 'medium', 'hard'].map((mode, i) => ({date: i + 1, name: `Venue ${i}`, mode, level: 9 - i, restarts: 0, ppl: 90, coins: 5}));
+        const end = async (width, saves) => {
+            const tab = await open({n: 6, ppl: 500, ...saves}, {scores, device: width < 500 ? {...PHONE, viewport: {width, height: 664}} : DESKTOP});
+            await click(tab, '#end');
+            await click(tab, '#ey');
+            return tab;
+        };
+        const tab = await end(1000), size = q => tab.evaluate(q => getComputedStyle(document.querySelector(q)).fontSize, q);
+        assert.equal(await tab.textContent('#nf h2'), 'Next game');
+        assert.equal(await size('#nf h2'), await size('#bt'));
+        assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Start new game');
+        await tab.fill('#nn', 'My venue');
+        await tab.selectOption('#only', 'hard');
+        assert.equal(await tab.locator('#box tbody tr').count(), 1);
+        assert.equal(await tab.inputValue('#only'), 'hard');
+        assert.ok(await tab.isChecked('#m-medium'), 'the next game keeps its difficulty');
+        assert.equal(await tab.inputValue('#nn'), 'My venue');
+        await tab.selectOption('#only', 'all');
+        assert.equal(await tab.locator('#box tbody tr').count(), 4);
+        for (const width of [390, 360, 320]) {
+            for (const n of [6, 8, 12]) {            // an ordinary score, the best on Medium, and the best of all
+                const small = await end(width, {n, max: n});
+                const bad = await small.evaluate(() => {
+                    const range = document.createRange(), h = document.querySelector('#bt'), box = document.querySelector('.head').getBoundingClientRect();
+                    range.selectNodeContents(h);
+                    return range.getBoundingClientRect().right > document.querySelector('#only').getBoundingClientRect().left || document.querySelector('#share').getBoundingClientRect().right > box.right + .5;
+                });
+                assert.ok(!bad, `${await small.textContent('#bt')} at ${width}`);
+                assert.ok(await small.evaluate(() => new Set([...document.querySelectorAll('#box h2')].map(h => getComputedStyle(h).fontSize)).size === 1), `headings alike at ${width}`);
+                await small.context().close();
+            }
+        }
+        assert.deepEqual(tab.errors, []);
+        return tab;
+    },
+
     async 'Share copies the result of the game just finished'() {
         const other = {date: 1, name: 'Marlowe Arena', mode: 'hard', level: 9, restarts: 0, ppl: 90, coins: 5};
         const text = (level, riders) => `Where’s My Ride? 🚕\nFirst game (Medium)\n🚗🚐🚌 Level ${level}\n${riders}\nhttps://xangregg.github.io/wheres-my-ride/`;
@@ -908,7 +945,7 @@ const checks = {
                 await tab.click('#end');
                 await tab.click('#ey');
                 assert.notEqual(await tab.evaluate(() => document.activeElement.id), 'share');      // or Enter would copy
-                await tab.click('[data-only=hard]');          // still this game, though the list doesn't show it
+                await tab.selectOption('#only', 'hard');          // still this game, though the list doesn't show it
                 await tab.click('#share');
                 await tab.waitForFunction(() => document.querySelector('#share').textContent === 'Copied!');
                 assert.equal(await tab.evaluate(() => window.copied), want);
