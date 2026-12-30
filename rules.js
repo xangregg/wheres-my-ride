@@ -207,11 +207,12 @@
     }
 
 // Did clearing deck d save the day? Call it after the last vehicle has left the deck. One free space is left, and the only
-// vehicles that can go and match the front of the line were hidden under the deck.
+// vehicles that can go and match the front of the line were shut in by the deck. They may have been in sight, wholly or partly: what
+// else was in their way was not.
     function isRescue(level, s, d) {
         const room = s.bays.slice(0, level.bays).filter(b => !b).length,
             match = freeList(level, s).filter(i => s.colors[i] === level.queue[s.q]);
-        return room === 1 && match.length > 0 && match.every(i => level.vehicles[i].under === d);
+        return room === 1 && match.length > 0 && match.every(i => level.blockers[i].some(j => level.vehicles[j].up === d));
     }
 
 // Everything that has to go before vehicle i can: its blockers, their blockers, and so on.

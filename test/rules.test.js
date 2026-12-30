@@ -271,6 +271,20 @@ test('clearing a deck is a rescue only with one free space left and the only mat
     assert.ok(!rescue([1, 0, 0], [used, null, null]), 'a match in the open too');
     assert.ok(!rescue([1, 1, 0], [used, null, null]), 'a match in the open only');
     assert.ok(!rescue([1, 1, 1], [used, null, null]), 'no match');
+
+    // From Boone Hotel, hard, level 5: a green bus sticks out from under the deck, so it is in sight, but not what is in its way.
+    const boone = R.makeLevel(5, R.seedOf('Boone Hotel'), 4, 2), BUS = 0, s = R.start(boone);
+    assert.equal(boone.vehicles[BUS].under, -1);
+    const others = R.freeList(boone, s).filter(i => boone.vehicles[i].up < 0);
+    boone.vehicles.forEach((v, i) => {
+        s.out[i] = +(v.up === 0);
+    });
+    s.colors = s.colors.map((c, i) => i === BUS ? 0 : 1);
+    s.q = boone.queue.indexOf(0);
+    s.bays = [used, used, used, null, null, null];
+    assert.ok(R.isRescue(boone, s, 0), 'partly in sight');
+    s.colors[others[0]] = 0;
+    assert.ok(!R.isRescue(boone, s, 0), 'another match that could go all along');
 });
 
 test('digging out a match counts what was cleared out of its way, by sending or by valet', () => {
