@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 
 const page = new URL('../index.html', import.meta.url).href;
-const KEY = 'loading-zone-1', BOARD = 'loading-zone-scores';
+const KEY = 'loading-zone-1';
+const BOARD = 'loading-zone-scores';
 const DESKTOP = {viewport: {width: 1000, height: 760}};
 const PHONE = {viewport: {width: 390, height: 664}, hasTouch: true, isMobile: true};
 const REPAINT = 1500; // ms for vehicles to change color, or for a valet move; no power-up can be used until then
@@ -20,7 +21,8 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath:
 // ---------- helpers ----------
 // A page partway through a game. save: fields to set in the saved game. scores: finished games.
 async function open(save, {device = DESKTOP, scores = []} = {}) {
-    const context = await browser.newContext(device), tab = await context.newPage();
+    const context = await browser.newContext(device);
+    const tab = await context.newPage();
     tab.errors = [];
     tab.on('pageerror', e => tab.errors.push(String(e)));
     await tab.goto(page);
@@ -51,7 +53,9 @@ const place = (tab, i) => tab.evaluate(i => document.querySelector(`.veh[data-i=
 
 // Click through a whole level at once, far ahead of the animation. how: 'win' or 'jam', which fills the spaces with the wrong colors.
 const rush = (tab, how) => tab.evaluate(([how, KEY]) => {
-    const {n, mode} = JSON.parse(localStorage.getItem(KEY)), level = Rules.makeLevel(n, 0, mode === 'hard' ? 4 : 5), s = Rules.start(level);
+    const {n, mode} = JSON.parse(localStorage.getItem(KEY));
+    const level = Rules.makeLevel(n, 0, mode === 'hard' ? 4 : 5);
+    const s = Rules.start(level);
     const send = i => {
         Rules.send(level, s, i);
         document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
@@ -156,7 +160,8 @@ const checks = {
         await use(won, 'hold', 3);
         assert.equal(await won.textContent('#hold .price'), '60');
         await won.evaluate(KEY => {                  // the way to win from here
-            const {s} = JSON.parse(localStorage.getItem(KEY)).game, level = Rules.makeLevel(3, 0, 5);
+            const {s} = JSON.parse(localStorage.getItem(KEY)).game;
+            const level = Rules.makeLevel(3, 0, 5);
             s.bays.length = 5;
             Rules.solve(level, s).moves.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
         }, KEY);
@@ -171,7 +176,9 @@ const checks = {
 
     async 'a changed price turns like a dial, down for a rise and up for a drop'() {
         const roll = (tab, button) => tab.evaluate(async button => {      // halfway through the turn, then after it
-            const d = document.querySelector(`${button} .dial span`), a = d.getAnimations()[0], box = d.parentNode.getBoundingClientRect();
+            const d = document.querySelector(`${button} .dial span`);
+            const a = d.getAnimations()[0];
+            const box = d.parentNode.getBoundingClientRect();
             if (!a)
                 return {now: d.textContent};
             const old = d.dataset.old;
@@ -195,7 +202,8 @@ const checks = {
             assert.deepEqual(await roll(tab, button), {old: '60', now: '50', start: 1, left: null});
             // A turn that starts as the last one ends keeps its own old price.
             const old = await tab.evaluate(async button => {
-                const d = document.querySelector(`${button} .dial span`), press = q => document.querySelector(q).click();
+                const d = document.querySelector(`${button} .dial span`);
+                const press = q => document.querySelector(q).click();
                 press('#hold');
                 d.getAnimations()[0].finish();
                 press('#restart');
@@ -305,7 +313,8 @@ const checks = {
     async 'a valet move is saved, survives a shuffle, and is undone by a restart'() {
         const tab = await open({n: 8});
         await tab.click('#valet');
-        const i = await tab.evaluate(() => Number(document.querySelector('.veh.can').dataset.i)), before = await place(tab, i);
+        const i = await tab.evaluate(() => Number(document.querySelector('.veh.can').dataset.i));
+        const before = await place(tab, i);
         await click(tab, `.veh[data-i="${i}"]`);
         await tab.keyboard.press('Escape');
         assert.equal(await tab.locator('.spot').count(), 0);
@@ -358,7 +367,8 @@ const checks = {
         const runs = [1, 2].map(async want => {
             const tab = await open({n: 3});
             const early = await tab.evaluate(want => {
-                const level = Rules.makeLevel(3, 0, 5), s = Rules.start(level);
+                const level = Rules.makeLevel(3, 0, 5);
+                const s = Rules.start(level);
                 let early = 0;
                 while (!Rules.won(level, s)) {
                     const wins = Rules.freeList(level, s).filter(i => {
@@ -395,12 +405,17 @@ const checks = {
     async 'Convoy counts 4 vehicles leaving on one move, not 3, and pays on the win'() {
         const tab = await open({n: 2, coins: 100, ach: {pair: 1, triple: 1, early: 1}});
         const start = (want, all) => tab.evaluate(([want, all]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too
-            const level = Rules.makeLevel(2, 0, 5), r = Rules.rng(1);
+            const level = Rules.makeLevel(2, 0, 5);
+            const r = Rules.rng(1);
             for (let k = 0; k < 20000; k++) {
-                const s = Rules.start(level), path = [];
-                let most = 0, before = 0;
+                const s = Rules.start(level);
+                const path = [];
+                let most = 0;
+                let before = 0;
                 while (!Rules.won(level, s) && !Rules.stuck(level, s)) {
-                    const f = Rules.freeList(level, s), i = f[Math.floor(r() * f.length)], log = [];
+                    const f = Rules.freeList(level, s);
+                    const i = f[Math.floor(r() * f.length)];
+                    const log = [];
                     Rules.send(level, s, i, log);
                     path.push(i);
                     before = most;
@@ -427,12 +442,14 @@ const checks = {
     async 'clearing two decks by turns earns Instant gratification along with Elevated priorities'() {
         const tab = await open({n: 8, name: 'Marlowe Arena', ach: {pair: 1, triple: 1, convoy: 1, early: 1, last: 1}});
         const [half, all] = await tab.evaluate(() => {
-            const level = Rules.makeLevel(8, Rules.seedOf('Marlowe Arena'), 5), up = level.vehicles.map((v, i) => i).filter(i => level.vehicles[i].up >= 0);
+            const level = Rules.makeLevel(8, Rules.seedOf('Marlowe Arena'), 5);
+            const up = level.vehicles.map((v, i) => i).filter(i => level.vehicles[i].up >= 0);
             const find = (s, path) => {          // both decks empty, and neither one before the other was started
                 if (path.length === up.length)
                     return path;
                 for (const i of Rules.stuck(level, s) ? [] : Rules.freeList(level, s).filter(i => up.includes(i))) {
-                    const t = Rules.copy(s), d = level.vehicles[i].up;
+                    const t = Rules.copy(s);
+                    const d = level.vehicles[i].up;
                     Rules.send(level, t, i);
                     if (!Rules.deckBusy(level, t, d) && up.every(k => level.vehicles[k].up === d || !t.out[k]))
                         continue;
@@ -441,7 +458,8 @@ const checks = {
                         return found;
                 }
             };
-            const path = find(Rules.start(level), []), feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats ?? {};
+            const path = find(Rules.start(level), []);
+            const feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats ?? {};
             const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
             path.slice(0, -1).forEach(click);
             const half = feats();                // one deck may be empty by now, but not first
@@ -458,10 +476,12 @@ const checks = {
         // Triple parked: send three of one color, then restart or win. The search keeps the level winnable.
         const tab = await open({n: 1, coins: 100, ach: {pair: 1}});
         const go = () => tab.evaluate(() => {
-            const level = Rules.makeLevel(1, 0, 5), click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            const level = Rules.makeLevel(1, 0, 5);
+            const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
             const find = (s, path) => {
                 for (const i of Rules.freeList(level, s)) {
-                    const mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length, t = Rules.copy(s);
+                    const mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length;
+                    const t = Rules.copy(s);
                     Rules.send(level, t, i);
                     if (mates > 1) {
                         const rest = Rules.solve(level, t, 3000).moves;
@@ -492,7 +512,8 @@ const checks = {
         // Instant gratification: empty the deck first, in any order that works. No win, so no pay.
         const deck = await open({n: 4, coins: 100, ach: {pair: 1, triple: 1}});
         const cleared = await deck.evaluate(() => {
-            const level = Rules.makeLevel(4, 0, 5), up = level.vehicles.map((v, i) => i).filter(i => level.vehicles[i].up >= 0);
+            const level = Rules.makeLevel(4, 0, 5);
+            const up = level.vehicles.map((v, i) => i).filter(i => level.vehicles[i].up >= 0);
             const find = (s, path) => {
                 if (path.length === up.length)
                     return path;
@@ -518,11 +539,15 @@ const checks = {
     async 'Delayed gratification comes with the last vehicle that can leave from the ground, before the deck is cleared'() {
         const tab = await open({n: 4, name: 'Lake Hotel', ach: {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, leap: 1}});
         const [before, after, busy] = await tab.evaluate(() => {
-            const level = Rules.makeLevel(4, Rules.seedOf('Lake Hotel'), 5), r = Rules.rng(1), feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats.last;
+            const level = Rules.makeLevel(4, Rules.seedOf('Lake Hotel'), 5);
+            const r = Rules.rng(1);
+            const feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats.last;
             for (let k = 0; k < 20000; k++) {       // random play from the ground, until only the deck is left
-                const s = Rules.start(level), path = [];
+                const s = Rules.start(level);
+                const path = [];
                 while (!Rules.stuck(level, s) && !Rules.decksOnly(level, s)) {
-                    const free = Rules.freeList(level, s).filter(i => level.vehicles[i].up < 0), i = free[Math.floor(r() * free.length)];
+                    const free = Rules.freeList(level, s).filter(i => level.vehicles[i].up < 0);
+                    const i = free[Math.floor(r() * free.length)];
                     Rules.send(level, s, i);
                     path.push(i);
                 }
@@ -548,11 +573,15 @@ const checks = {
         // Random play finds a match dug out from behind two others. Send all but that one, and return it, with a pair to swap.
         const dig = async tab => {
             const found = await tab.evaluate(KEY => {
-                const {name, n} = JSON.parse(localStorage.getItem(KEY)), level = Rules.makeLevel(n, Rules.seedOf(name), 5), r = Rules.rng(1);
+                const {name, n} = JSON.parse(localStorage.getItem(KEY));
+                const level = Rules.makeLevel(n, Rules.seedOf(name), 5);
+                const r = Rules.rng(1);
                 for (let k = 0; k < 20000; k++) {
-                    const s = Rules.start(level), path = [];
+                    const s = Rules.start(level);
+                    const path = [];
                     while (!Rules.stuck(level, s)) {
-                        const free = Rules.freeList(level, s), i = free[Math.floor(r() * free.length)];
+                        const free = Rules.freeList(level, s);
+                        const i = free[Math.floor(r() * free.length)];
                         if (i === undefined)
                             break;
                         const hit = s.colors[i] === level.queue[s.q] && Rules.dugOut(level, s, i) >= 2;
@@ -571,17 +600,21 @@ const checks = {
             return found.i;
         };
         const start = () => open({n: 5, name: 'Lake Hotel', ach});
-        const tab = await start(), i = await dig(tab);
+        const tab = await start();
+        const i = await dig(tab);
         await reload(tab);                                      // what was cleared is saved with the game
         await click(tab, `.veh[data-i="${i}"]`);
         assert.equal((await saved(tab)).game.s.feats.hole, 1);
         assert.match(await said(tab), /Make a hole! Now win/);
 
-        const swapped = await start(), j = await dig(swapped);
+        const swapped = await start();
+        const j = await dig(swapped);
         await reload(swapped);
         await swapped.click('#swap');
         const pair = await swapped.evaluate(j => {              // two others, so that the match keeps its color
-            const {s} = JSON.parse(localStorage.getItem('loading-zone-1')).game, level = Rules.makeLevel(5, Rules.seedOf('Lake Hotel'), 5), V = level.vehicles;
+            const {s} = JSON.parse(localStorage.getItem('loading-zone-1')).game;
+            const level = Rules.makeLevel(5, Rules.seedOf('Lake Hotel'), 5);
+            const V = level.vehicles;
             const open = V.map((_, k) => k).filter(k => k !== j && !s.out[k] && (V[k].under < 0 || !Rules.deckBusy(level, s, V[k].under)));
             for (const a of open)
                 for (const b of open)
@@ -603,10 +636,13 @@ const checks = {
         for (const device of [DESKTOP, {...PHONE, viewport: {width: 390, height: 780}}]) {
             const tab = await open({n: 7, ach: {pair: 1, triple: 1, convoy: 1, early: 1, hole: 1, first: 1, last: 1, leap: 1}}, {device});
             const plan = await tab.evaluate(() => {              // a vehicle whose only blocker can roll away, right at the start
-                const level = Rules.makeLevel(7, 0, 5), s = Rules.start(level), V = level.vehicles;
+                const level = Rules.makeLevel(7, 0, 5);
+                const s = Rules.start(level);
+                const V = level.vehicles;
                 for (let j = 0; j < V.length; j++)
                     if (V[j].under < 0 && level.blockers[j].length === 1) {
-                        const i = level.blockers[j][0], spot = V[i].under < 0 && Rules.valet(level, s, i).spots.find(p => Rules.blocker(p.level, s, j) < 0);
+                        const i = level.blockers[j][0];
+                        const spot = V[i].under < 0 && Rules.valet(level, s, i).spots.find(p => Rules.blocker(p.level, s, j) < 0);
                         if (spot)
                             return {i, j, way: spot.way, turned: document.querySelector(`.veh[data-i="${i}"]`)._p[2] !== V[i].a * 45};
                     }
@@ -651,15 +687,21 @@ const checks = {
     },
 
     async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
-        const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1}, NAME = /Leap of faith/;
+        const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1};
+        const NAME = /Leap of faith/;
         const start = () => open({n: 4, name: 'Cogswell Theater', coins: 100, ach});
         // Random play finds a way to clear the deck with one space left and the only match under it, that can still be won.
         const go = tab => tab.evaluate(() => {
-            const level = Rules.makeLevel(4, Rules.seedOf('Cogswell Theater'), 5), r = Rules.rng(1), click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            const level = Rules.makeLevel(4, Rules.seedOf('Cogswell Theater'), 5);
+            const r = Rules.rng(1);
+            const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
             for (let k = 0; k < 20000; k++) {
-                const s = Rules.start(level), path = [];
+                const s = Rules.start(level);
+                const path = [];
                 while (!Rules.won(level, s) && !Rules.stuck(level, s)) {
-                    const free = Rules.freeList(level, s), i = free[Math.floor(r() * free.length)], up = level.vehicles[i].up;
+                    const free = Rules.freeList(level, s);
+                    const i = free[Math.floor(r() * free.length)];
+                    const up = level.vehicles[i].up;
                     Rules.send(level, s, i);
                     path.push(i);
                     if (up >= 0 && !Rules.deckBusy(level, s, up)) {
@@ -741,7 +783,8 @@ const checks = {
     },
 
     async 'a paid space takes a second click, and a double-click is not one'() {
-        const tab = await open({n: 6, mode: 'hard', coins: 200, run: 3, ach: {pair: 1}}), veh = i => `.veh[data-i="${i}"]`;
+        const tab = await open({n: 6, mode: 'hard', coins: 200, run: 3, ach: {pair: 1}});
+        const veh = i => `.veh[data-i="${i}"]`;
         const free = async () => {        // the ones no one in front is waiting for, so they stay in their space
             const {s} = (await saved(tab)).game;
             return tab.evaluate(s => {
@@ -802,7 +845,8 @@ const checks = {
         for (const [temp, want, coin] of [[null, null, 150], [0, null, 100], [undefined, null, 100]]) {
             const tab = await open({n: 6, coins: 100});
             await tab.evaluate(([KEY, temp]) => {
-                const save = JSON.parse(localStorage.getItem(KEY)), {s} = save.game;
+                const save = JSON.parse(localStorage.getItem(KEY));
+                const {s} = save.game;
                 s.bays = Array(5).fill(null);
                 s.temp = temp === undefined ? -1 : s.bays.push(temp) - 1;
                 localStorage.setItem(KEY, JSON.stringify(save));
@@ -864,9 +908,11 @@ const checks = {
                     const b = document.querySelector('#sr');
                     if (!b)
                         return requestAnimationFrame(t0);
-                    const start = performance.now(), hits = [];
+                    const start = performance.now();
+                    const hits = [];
                     const look = () => {
-                        const r = b.getBoundingClientRect(), t = performance.now() - start;
+                        const r = b.getBoundingClientRect();
+                        const t = performance.now() - start;
                         hits.push([t, Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button'))]);
                         if (t < 900)
                             requestAnimationFrame(look);
@@ -880,13 +926,15 @@ const checks = {
             await rush(tab, 'jam');
             const before = await coins(tab);
             await tab.waitForFunction(() => window.hits, null, {timeout: END_WAIT});
-            const hits = await tab.evaluate(() => window.hits), soon = hits.filter(([t]) => t < 400);
+            const hits = await tab.evaluate(() => window.hits);
+            const soon = hits.filter(([t]) => t < 400);
             assert.ok(soon.length > 0 && soon.every(([, hit]) => !hit), 'a click right after it opens');
             assert.ok(hits.at(-1)[1], 'a click later on');
             await tab.keyboard.press('Enter');
             assert.equal(await coins(tab), before);
             const covered = await tab.evaluate(() => {
-                const lot = document.querySelector('#scene rect[fill="var(--lot)"]').getBoundingClientRect(), box = document.querySelector('#box').getBoundingClientRect();
+                const lot = document.querySelector('#scene rect[fill="var(--lot)"]').getBoundingClientRect();
+                const box = document.querySelector('#box').getBoundingClientRect();
                 return Math.max(0, box.bottom - lot.top) / lot.height;
             });
             assert.ok(covered < (device === DESKTOP ? .01 : .35), `covers ${Math.round(covered * 100)}% of the lot`);
@@ -944,7 +992,9 @@ const checks = {
     async 'a vehicle that would have to drive under a deck stays, and the deck says so'() {
         const tab = await open({n: 4});
         const i = await tab.evaluate(() => {
-            const level = Rules.makeLevel(4, 0, 5), s = Rules.start(level), V = level.vehicles;
+            const level = Rules.makeLevel(4, 0, 5);
+            const s = Rules.start(level);
+            const V = level.vehicles;
             return V.findIndex((v, i) => v.up < 0 && v.under < 0 && V[Rules.blocker(level, s, i)]?.up >= 0);
         });
         assert.ok(i >= 0, 'this level has one');
@@ -998,13 +1048,17 @@ const checks = {
     },
 
     async 'the high scores list has room for five, whatever the filter shows'() {
-        const count = {easy: 7, medium: 2, hard: 0}, scores = Object.entries(count).flatMap(([mode, n]) => Array.from({length: n}, (_, i) => ({date: i + 1, name: 'Lake Hotel', mode, level: 9, restarts: 0, ppl: 90, coins: 5})));
+        const count = {easy: 7, medium: 2, hard: 0};
+        const scores = Object.entries(count).flatMap(([mode, n]) => Array.from({length: n}, (_, i) => ({date: i + 1, name: 'Lake Hotel', mode, level: 9, restarts: 0, ppl: 90, coins: 5})));
         for (const device of [{viewport: {width: 1200, height: 900}}, DESKTOP, PHONE]) {
-            const tab = await open({n: 6, ended: 99}, {scores, device}), sizes = [];
+            const tab = await open({n: 6, ended: 99}, {scores, device});
+            const sizes = [];
             for (const mode of ['all', 'easy', 'medium', 'hard']) {
                 await tab.selectOption('#only', mode);
                 sizes.push(await tab.evaluate(() => {
-                    const list = document.querySelector('.scores'), row = list.querySelector('tbody tr')?.offsetHeight, head = list.querySelector('thead')?.offsetHeight;
+                    const list = document.querySelector('.scores');
+                    const row = list.querySelector('tbody tr')?.offsetHeight;
+                    const head = list.querySelector('thead')?.offsetHeight;
                     return {box: document.querySelector('#box').offsetHeight, scrolls: list.scrollHeight > list.clientHeight, five: row ? (list.clientHeight - head) / row : null};
                 }));
             }
@@ -1025,7 +1079,8 @@ const checks = {
             await click(tab, '#ey');
             return tab;
         };
-        const tab = await end(1000), size = q => tab.evaluate(q => getComputedStyle(document.querySelector(q)).fontSize, q);
+        const tab = await end(1000);
+        const size = q => tab.evaluate(q => getComputedStyle(document.querySelector(q)).fontSize, q);
         assert.equal(await tab.textContent('#nf h2'), 'Next game');
         assert.equal(await size('#nf h2'), await size('#bt'));
         assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Start new game');
@@ -1041,9 +1096,11 @@ const checks = {
             for (const n of [6, 8, 12]) {            // an ordinary score, the best on Medium, and the best of all
                 const small = await end(width, {n, max: n});
                 const bad = await small.evaluate(() => {
-                    const range = document.createRange(), rect = q => document.querySelector(q).getBoundingClientRect();
+                    const range = document.createRange();
+                    const rect = q => document.querySelector(q).getBoundingClientRect();
                     range.selectNodeContents(document.querySelector('#bt'));
-                    const h = range.getBoundingClientRect(), only = rect('#only');       // the controls may be beside the title or below it
+                    const h = range.getBoundingClientRect();
+                    const only = rect('#only');       // the controls may be beside the title or below it
                     return h.right > only.left && h.bottom > only.top || rect('#share').right > rect('.head').right + .5 || rect('#share').top !== only.top;
                 });
                 assert.ok(!bad, `${await small.textContent('#bt')} at ${width}`);
@@ -1116,7 +1173,8 @@ const checks = {
         const park = await open({n: 4});                        // fill the free spaces, then pay for one
         await rush(park, 'jam');
         const free = await park.evaluate(KEY => {
-            const {s} = JSON.parse(localStorage.getItem(KEY)).game, level = Rules.makeLevel(4, 0, 5);
+            const {s} = JSON.parse(localStorage.getItem(KEY)).game;
+            const level = Rules.makeLevel(4, 0, 5);
             return s.bays.slice(0, 5).every(Boolean) ? Rules.freeList(level, s)[0] : -1;
         }, KEY);
         assert.ok(free >= 0);
@@ -1198,7 +1256,10 @@ const checks = {
             }
         const one = await open({n: 1}, {scores: [other]});       // only the colors that got a ride
         const [i, c, riders] = await one.evaluate(() => {
-            const level = Rules.makeLevel(1, 0, 5), s = Rules.start(level), c = level.queue[0], i = Rules.freeList(level, s).find(i => s.colors[i] === c);
+            const level = Rules.makeLevel(1, 0, 5);
+            const s = Rules.start(level);
+            const c = level.queue[0];
+            const i = Rules.freeList(level, s).find(i => s.colors[i] === c);
             Rules.send(level, s, i);
             return [i, new Set(level.queue.slice(0, s.q)).size === 1 && c, s.q];
         });
@@ -1242,7 +1303,8 @@ const checks = {
 
         const some = await open({n: 1}, {scores: [other]});       // one ride is enough
         const i = await some.evaluate(() => {
-            const level = Rules.makeLevel(1, 0, 5), s = Rules.start(level);
+            const level = Rules.makeLevel(1, 0, 5);
+            const s = Rules.start(level);
             return Rules.freeList(level, s).find(i => s.colors[i] === level.queue[0]);
         });
         await click(some, `.veh[data-i="${i}"]`);
@@ -1253,9 +1315,11 @@ const checks = {
     },
 
     async 'phone: small buttons explain on the first tap and buy on the second'() {
-        const tab = await open({n: 11}, {device: PHONE}), small = id => `#quick [data-for=${id}]`;
+        const tab = await open({n: 11}, {device: PHONE});
+        const small = id => `#quick [data-for=${id}]`;
         for (const id of ['hold', 'peek', 'shuffle']) {
-            const before = await coins(tab), price = Number(await tab.textContent(`#${id} .price`));     // some go up once used
+            const before = await coins(tab);
+            const price = Number(await tab.textContent(`#${id} .price`));     // some go up once used
             await tab.tap(small(id));
             assert.equal(await coins(tab), before, id);
             assert.match(await said(tab), /Tap again/);
@@ -1270,7 +1334,8 @@ const checks = {
         for (const [width, height] of [[390, 664], [320, 568], [844, 390]]) {
             tab = await open({n: 11}, {device: {...PHONE, viewport: {width, height}}});
             const r = await tab.evaluate(() => {
-                const board = document.querySelector('#scene').getBoundingClientRect(), row = document.querySelector('#quick').getBoundingClientRect();
+                const board = document.querySelector('#scene').getBoundingClientRect();
+                const row = document.querySelector('#quick').getBoundingClientRect();
                 return {width: board.width, bottom: Math.max(row.bottom, board.bottom), page: document.documentElement.scrollWidth, tall: document.documentElement.scrollHeight};
             });
             if (width < height)
@@ -1283,7 +1348,8 @@ const checks = {
     },
 
     async 'phone: the menu holds the other buttons, and closes on a choice or a tap outside'() {
-        const tab = await open({n: 8}, {device: PHONE}), shown = () => tab.isVisible('#more-menu');
+        const tab = await open({n: 8}, {device: PHONE});
+        const shown = () => tab.isVisible('#more-menu');
         assert.equal(await shown(), false);
         await tab.tap('#menu');
         for (const id of ['sound', 'fast', 'achs', 'restart', 'end', 'repo'])
@@ -1316,7 +1382,8 @@ const checks = {
         });
         assert.equal(await lot(), 'tall');
         const {i, way, to} = await tab.evaluate(() => {
-            const level = Rules.makeLevel(11, 0, 5), s = Rules.start(level);
+            const level = Rules.makeLevel(11, 0, 5);
+            const s = Rules.start(level);
             for (const i of level.vehicles.keys())
                 if (level.vehicles[i].under < 0)
                     for (const p of Rules.valet(level, s, i).spots)
@@ -1355,7 +1422,8 @@ const checks = {
                 tall: document.documentElement.scrollHeight
             }))];
         };
-        const [, short] = await look({width: 393, height: 659}), [tab, tall] = await look({width: 393, height: 852});
+        const [, short] = await look({width: 393, height: 659});
+        const [tab, tall] = await look({width: 393, height: 852});
         assert.ok(tall.lot > .65 && tall.lot > short.lot * 1.2, JSON.stringify([short, tall]));
         assert.ok(tall.riders >= short.riders, JSON.stringify([short, tall]));
         assert.ok(tall.tall <= 852);
@@ -1379,7 +1447,8 @@ const checks = {
                     };
             });
             const want = await tab.evaluate(() => {
-                const level = Rules.makeLevel(2, 0, 5), {moves} = Rules.solve(level, Rules.start(level));
+                const level = Rules.makeLevel(2, 0, 5);
+                const {moves} = Rules.solve(level, Rules.start(level));
                 for (const i of moves)
                     document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
                 return moves.map(i => level.vehicles[i].len).sort();
@@ -1402,7 +1471,10 @@ const checks = {
             for (const ended of [1, 14]) {           // the game just finished, in first or last place
                 const tab = await open({n: 6, ended}, {device: {viewport: {width, height}}, scores});
                 const r = await tab.evaluate(() => {
-                    const list = document.querySelector('#box .scroll'), rect = q => document.querySelector(q).getBoundingClientRect(), me = document.querySelector('.mine')?.getBoundingClientRect(), l = list.getBoundingClientRect();
+                    const list = document.querySelector('#box .scroll');
+                    const rect = q => document.querySelector(q).getBoundingClientRect();
+                    const me = document.querySelector('.mine')?.getBoundingClientRect();
+                    const l = list.getBoundingClientRect();
                     return {scrolls: list.scrollHeight > list.clientHeight, top: rect('#box').top, over: rect('#over').top, box: rect('#box').bottom, button: [...document.querySelectorAll('#box > button, #nf .big')].at(-1).getBoundingClientRect().bottom, mine: !me || me.top >= l.top && me.bottom <= l.bottom + 1};
                 });
                 assert.ok(r.button <= r.box && r.box <= height, `${width}x${height}: button ends at ${r.button}, box at ${r.box}`);
@@ -1438,12 +1510,14 @@ const checks = {
     },
 
     async 'phone: a held vehicle shows its way out, and lifting the finger sends nothing'() {
-        const tab = await open({n: 3}, {device: PHONE}), cdp = await tab.context().newCDPSession(tab);
+        const tab = await open({n: 3}, {device: PHONE});
+        const cdp = await tab.context().newCDPSession(tab);
         const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
         const sent = async () => (await saved(tab)).game.s.out.filter(Boolean).length;
         const shown = () => tab.evaluate(() => document.querySelector('#lane').firstElementChild?.getAttribute('transform') ?? '');
         const [free, stuck] = await tab.evaluate(() => {       // the middle of a vehicle that can go, and of one that can't
-            const level = Rules.makeLevel(3, 0, 5), can = Rules.freeList(level, Rules.start(level));
+            const level = Rules.makeLevel(3, 0, 5);
+            const can = Rules.freeList(level, Rules.start(level));
             const all = [...document.querySelectorAll('.veh')].filter(g => level.vehicles[g.dataset.i].up < 0 && level.vehicles[g.dataset.i].under < 0).map(g => {
                 const r = g.querySelector('.body').getBoundingClientRect();
                 return {i: Number(g.dataset.i), x: r.x + r.width / 2, y: r.y + r.height / 2};
@@ -1490,7 +1564,8 @@ const checks = {
     async 'phone: a near miss counts for the closest vehicle'() {
         const tab = await open({n: 1}, {device: PHONE});
         const p = await tab.evaluate(() => {      // a point 9 px to the side of a free vehicle, away from the others
-            const level = Rules.makeLevel(1, 0, 5), boxes = [...document.querySelectorAll('.veh')].map(g => [Number(g.dataset.i), g.querySelector('.body').getBoundingClientRect()]);
+            const level = Rules.makeLevel(1, 0, 5);
+            const boxes = [...document.querySelectorAll('.veh')].map(g => [Number(g.dataset.i), g.querySelector('.body').getBoundingClientRect()]);
             const away = (r, x, y) => Math.hypot(Math.max(r.x - x, 0, x - r.right), Math.max(r.y - y, 0, y - r.bottom));
             for (const [i, r] of boxes.filter(([i]) => Rules.freeList(level, Rules.start(level)).includes(i)))
                 for (const [x, y] of [[r.x + r.width / 2, r.y - 9], [r.x + r.width / 2, r.bottom + 9], [r.x - 9, r.y + r.height / 2], [r.right + 9, r.y + r.height / 2]])
@@ -1508,7 +1583,8 @@ const checks = {
 async function use(tab, id, n = 11) {
     if (id === 'restart')
         await tab.evaluate(n => {       // there has to be something to restart
-            const level = Rules.makeLevel(n, 0, 5), i = Rules.freeList(level, Rules.start(level))[0];
+            const level = Rules.makeLevel(n, 0, 5);
+            const i = Rules.freeList(level, Rules.start(level))[0];
             document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
         }, n);
     await tab.click(`#${id}`);

@@ -3,8 +3,13 @@
 {
 // The board from top to bottom: the sidewalk with the line, the loading spaces, the avenue, the lot, and a road around the lot.
 // Every pixel saved above the lot makes the whole board bigger, but traffic needs the room: run the traffic test after a change.
-    const R = Rules, C = 40, ROAD = 38, AVE = 64, KEY = 'loading-zone-1',
-        BOARD = 'loading-zone-scores', STATS = 'loading-zone-stats';
+    const R = Rules;
+    const C = 40;
+    const ROAD = 38;
+    const AVE = 64;
+    const KEY = 'loading-zone-1';
+    const BOARD = 'loading-zone-scores';
+    const STATS = 'loading-zone-stats';
     const SITE = 'https://xangregg.github.io/wheres-my-ride/';     // for shared results: the page itself may be open from a file
     const BEST = 2500;                 // ms that a new best is announced
     const COPIED = 2000;               // ms the Share button says so
@@ -35,8 +40,8 @@
     ];
     const DOTS = ['🔴', '🔵', '🟡', '🟢', '🟣', '🌸', '⚪'];      // the same colors, for shared results. There is no pink circle
     const HAIR = ['#3b2a20', '#4a2f1e', '#1f1b1b', '#2c2320', '#5a3a26', '#33291f'];
-    const KIND = {2: 'car', 2.5: 'van', 3: 'bus'},
-        WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
+    const KIND = {2: 'car', 2.5: 'van', 3: 'bus'};
+    const WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
 // Name, free loading spaces, coins to start with. The choice holds for a whole game.
     const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
 // All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
@@ -65,7 +70,8 @@
         ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
-    const $ = id => document.getElementById(id), svg = $('scene');
+    const $ = id => document.getElementById(id);
+    const svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
 // Phones, upright or on their side, get a layout of their own: the board edge to edge, messages in the road, a row of small
 // power-up buttons instead of the full ones, and, when upright, a menu for the rest.
@@ -164,19 +170,33 @@
 // a narrow window. rows: the front row of the line and the ones behind it. sidewalk: its depth.
 // NARROW is for tall screens, where width is what limits the size. It has a third row, so that as many riders are in sight.
     const curb = o => {
-        const sx = Math.cos(o.slant * Math.PI / 180), sy = Math.sin(o.slant * Math.PI / 180), bay = Math.round(120 * sy + 31 * sx + 4);
+        const sx = Math.cos(o.slant * Math.PI / 180);
+        const sy = Math.sin(o.slant * Math.PI / 180);
+        const bay = Math.round(120 * sy + 31 * sx + 4);
         return {...o, sx, sy, bay, top: o.sidewalk + bay + AVE};
     };
-    const WIDE = curb({slant: 45, width: 560, sidewalk: 76, rows: [52, 18]}), NARROW = curb({slant: 75, width: 396, sidewalk: 96, rows: [72, 38, 15]});
-    let shape, SLANT, SX, SY, Q, BAY, TOP, LINE_Y, LANE, BAYY;
+    const WIDE = curb({slant: 45, width: 560, sidewalk: 76, rows: [52, 18]});
+    const NARROW = curb({slant: 75, width: 396, sidewalk: 96, rows: [72, 38, 15]});
+    let shape;
+    let SLANT;
+    let SX;
+    let SY;
+    let Q;
+    let BAY;
+    let TOP;
+    let LINE_Y;
+    let LANE;
+    let BAYY;
     function useShape(o) {
         shape = o;
         ({slant: SLANT, sx: SX, sy: SY, sidewalk: Q, bay: BAY, top: TOP, rows: [LINE_Y]} = o);
         LANE = Q + BAY + AVE / 2 - 2;
         BAYY = Q + BAY / 2 + 2;
     }
-    const across = (cols, o) => Math.max(cols * C + 2 * ROAD, o.width), down = (rows, o) => o.top + rows * C + ROAD;
-    const W = () => across(level.cols, shape), H = () => down(level.rows, shape);
+    const across = (cols, o) => Math.max(cols * C + 2 * ROAD, o.width);
+    const down = (rows, o) => o.top + rows * C + ROAD;
+    const W = () => across(level.cols, shape);
+    const H = () => down(level.rows, shape);
 
 // The lot is wider than it is deep, and an upright phone is the other way around. There, use whichever draws everything
 // biggest: the lot as it is or turned, under either curb. The curb stays on top: with it, the board is nearly square, so
@@ -188,8 +208,8 @@
         if (SMALL_SCREEN.matches && UPRIGHT.matches)
             for (const o of [WIDE, NARROW])
                 for (const turn of [false, true]) {
-                    const [cols, rows] = turn ? [flat.rows, flat.cols] : [flat.cols, flat.rows],
-                        size = Math.min(innerWidth / across(cols, o), (innerHeight - BARS) / down(rows, o));
+                    const [cols, rows] = turn ? [flat.rows, flat.cols] : [flat.cols, flat.rows];
+                    const size = Math.min(innerWidth / across(cols, o), (innerHeight - BARS) / down(rows, o));
                     if (size > best * 1.01) {        // not for a hair
                         best = size;
                         turned = turn;
@@ -223,9 +243,15 @@
     const SHIELD = {2.5: 10, 3: 6};    // px from front to back of a windshield: a van's is taller, unlike a bus's
     const ROOF = 4;                    // px of darker edge beside the light roof of a van or bus
     function vehicle(i) {
-        const v = level.vehicles[i], [name, fill, ink, shine] = COLORS[s.colors[i]], L = 2 * R.HL(v.len) * C, w = 2 * R.HW * C,
-            x = -L / 2, y = -w / 2;
-        const glass = `fill="#000" fill-opacity="${TINT}"`, pips = [], hid = covered(i);
+        const v = level.vehicles[i];
+        const [name, fill, ink, shine] = COLORS[s.colors[i]];
+        const L = 2 * R.HL(v.len) * C;
+        const w = 2 * R.HW * C;
+        const x = -L / 2;
+        const y = -w / 2;
+        const glass = `fill="#000" fill-opacity="${TINT}"`;
+        const pips = [];
+        const hid = covered(i);
         const roof = v.len === 2 ? `<path d="M${x + 11} ${y + 4}H${L / 2 - 21}L${L / 2 - 13} ${y + 3}V${-y - 3}L${L / 2 - 21} ${-y - 4}H${x + 11}z" ${glass}/><rect x="${x + 14}" y="${y + 4}" width="${L - 36}" height="${w - 8}" rx="4" fill="${fill}" class="paint"/>`
             : `<rect x="${L / 2 - 5 - SHIELD[v.len]}" y="${y + 4}" width="${SHIELD[v.len]}" height="${w - 8}" rx="2" ${glass}/><rect x="${x + ROOF}" y="${y + ROOF}" width="${L - ROOF - 8 - SHIELD[v.len]}" height="${w - 2 * ROOF}" rx="4" fill="#fff" class="roof" fill-opacity="${shine}"/>`;
         for (let n = 0; n < R.SEATS[v.len]; n++) {
@@ -243,7 +269,8 @@
     }
 
     const seat = (len, n) => {
-        const c = R.SEATS[len] / 2, gap = len === 2 ? 12 : 18;
+        const c = R.SEATS[len] / 2;
+        const gap = len === 2 ? 12 : 18;
         return [((c - 1) / 2 - Math.floor(n / 2)) * gap - (len === 2 ? 4 : 6), n % 2 ? 5.2 : -5.2];
     };
     const covered = i => {
@@ -266,7 +293,11 @@
     }
 
     function deck(d, k) {
-        const x = LX() + d.x * C, y = TOP + d.y * C, w = d.w * C, h = d.h * C, lot = level.cols;
+        const x = LX() + d.x * C;
+        const y = TOP + d.y * C;
+        const w = d.w * C;
+        const h = d.h * C;
+        const lot = level.cols;
         // Railings on the sides that face the lot; the open sides meet the road.
         const rail = [d.x > 0 && `M${x + 3} ${y}V${y + h}`, d.x + d.w < lot && `M${x + w - 3} ${y}V${y + h}`, d.y > 0 && `M${x} ${y + 3}H${x + w}`, d.y + d.h < level.rows && `M${x} ${y + h - 3}H${x + w}`].filter(Boolean).join('');
         let marks = '';
@@ -279,11 +310,23 @@
 // The line is one path. It starts at the van marker in the middle, runs left along the curb, curves back at the
 // left end while everyone gets smaller, and runs right along the wall to the count of those out of sight. With a third
 // row, it curves back again at the right end, and the count is at the left.
-    const GAP = 24, SMALL = .64, PILL = 62, stand = () => W() / 2 + (shape === NARROW ? -16 : 4);
-    let spots = [], pillAt = [0, 0];   // [x, y, size] for each place in line, and where the count goes
+    const GAP = 24;
+    const SMALL = .64;
+    const PILL = 62;
+    const stand = () => W() / 2 + (shape === NARROW ? -16 : 4);
+    let spots = [];                    // [x, y, size] for each place in line
+    let pillAt = [0, 0];               // where the count goes
     function layLine() {
-        const [y1, y0, y2] = shape.rows, r = (y1 - y0) / 2, left = r + 24, front = stand() - left, bend = Math.PI * r, r2 = (y0 - y2) / 2,
-            right = W() - (y2 ? r2 + 14 : PILL + 26), back = right - left, bend2 = Math.PI * r2, end = PILL + 26;
+        const [y1, y0, y2] = shape.rows;
+        const r = (y1 - y0) / 2;
+        const left = r + 24;
+        const front = stand() - left;
+        const bend = Math.PI * r;
+        const r2 = (y0 - y2) / 2;
+        const right = W() - (y2 ? r2 + 14 : PILL + 26);
+        const back = right - left;
+        const bend2 = Math.PI * r2;
+        const end = PILL + 26;
         const spot = (d, size) => {
             if (d < front)
                 return [stand() - d, y1, size];
@@ -320,11 +363,14 @@
 
 // Riders out of sight: a candy-striped pill with one stripe for each color still among them.
     function pill(rest) {
-        const g = svg.querySelector('#more'), key = [...new Set(rest)].sort().join();
+        const g = svg.querySelector('#more');
+        const key = [...new Set(rest)].sort().join();
         g.style.display = rest.length ? '' : 'none';
         if (g.dataset.key !== key) {
             g.dataset.key = key;
-            const c = key.split(','), w = PILL, h = 24;
+            const c = key.split(',');
+            const w = PILL;
+            const h = 24;
             let bars = '';
             for (let x = -h, k = 0; x < w; x += 7, k++)
                 bars += `<path d="M${x} ${h}L${x + h} 0h7L${x + 7} ${h}z" fill="${(COLORS[c[k % c.length]] || COLORS[6])[1]}"/>`;
@@ -342,12 +388,14 @@
     const AREA = () => [stand() + 82, LINE_Y - 19, W() - stand() - 98, 37];
 
     function waitSpot(k) {
-        const [x, y, w] = AREA(), per = Math.floor((w - 14) / 15);
+        const [x, y, w] = AREA();
+        const per = Math.floor((w - 14) / 15);
         return [x + 14 + Math.floor(k / 2) % per * 15, y + (k % 2 ? 26.5 : 11), .66];
     }
 
     function area(show) {
-        const g = svg.querySelector('#area'), [x, y, w, h] = AREA();
+        const g = svg.querySelector('#area');
+        const [x, y, w, h] = AREA();
         g.innerHTML = show ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#ffc62e33" stroke="#d99400" stroke-width="2" stroke-dasharray="7 5"/>` : '';
     }
 
@@ -360,15 +408,16 @@
     }
 
     function tint() {
-        const [, fill, ink] = COLORS[level.queue[s.q] ?? s.aside?.c] || ['', '#ffc62e', '#26384a'],
-            pad = svg.querySelector('#pad').style;
+        const [, fill, ink] = COLORS[level.queue[s.q] ?? s.aside?.c] || ['', '#ffc62e', '#26384a'];
+        const pad = svg.querySelector('#pad').style;
         pad.setProperty('--pad', fill);
         pad.setProperty('--van', ink);
     }
 
     function line() {
-        const box = svg.querySelector('#line'), show = spots.length,
-            have = new Map([...box.children].map(e => [+e.dataset.q, e]));
+        const box = svg.querySelector('#line');
+        const show = spots.length;
+        const have = new Map([...box.children].map(e => [+e.dataset.q, e]));
         for (const [q, e] of have)
             if (q < seen || q >= seen + show)
                 e.remove();
@@ -391,10 +440,12 @@
 
 // Ring the visible riders that the vehicle under the pointer would pick up, after those whose ride is already at the curb.
     function markNext() {
-        const want = new Set(), i = laneOf;
+        const want = new Set();
+        const i = laneOf;
         if (i >= 0 && !s.out[i] && !covered(i)) {
             const c = s.colors[i];
-            let skip = 0, take = R.SEATS[level.vehicles[i].len];
+            let skip = 0;
+            let take = R.SEATS[level.vehicles[i].len];
             for (const b of s.bays)
                 if (b && s.colors[b.v] === c)
                     skip += R.SEATS[level.vehicles[b.v].len] - b.n;
@@ -453,16 +504,26 @@
         seen = s.q;
         vis = 0;
         layLine();
-        const w = W(), h = H(), lx = LX(), pw = pitch() / 2, lw = level.cols * C, lh = level.rows * C;
+        const w = W();
+        const h = H();
+        const lx = LX();
+        const pw = pitch() / 2;
+        const lw = level.cols * C;
+        const lh = level.rows * C;
         svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
         $('stage').style.setProperty('--road-y', `${(Q + BAY + AVE / 2) / h * 100}%`);
         let grid = '';
         for (let x = 1; x < level.cols; x++)
             for (let y = 1; y < level.rows; y++)
                 grid += `M${lx + x * C - 3} ${TOP + y * C}h6m-3-3v6`;
-        const y0 = Q + 5, y1 = Q + BAY - 4, rise = (y1 - y0) / 2, sl = rise * SX / SY, bays = s.bays.map((_, k) => {
+        const y0 = Q + 5;
+        const y1 = Q + BAY - 4;
+        const rise = (y1 - y0) / 2;
+        const sl = rise * SX / SY;
+        const bays = s.bays.map((_, k) => {
             const x = bayX(k);
-            const fee = SPACE_PRICE[k - level.bays], closed = fee && !paidOpen();
+            const fee = SPACE_PRICE[k - level.bays];
+            const closed = fee && !paidOpen();
             return `<path ${fee ? `class="fee" data-bay="${k}"` : ''} d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}H${x + pw + sl}L${x + pw - sl} ${y1}z" fill="${fee && !closed ? '#ffc62e2b' : '#ffffff16'}"/><path d="M${x - pw - sl} ${y1}L${x - pw + sl} ${y0}M${x + pw - sl} ${y1}L${x + pw + sl} ${y0}" stroke="var(--mark)" stroke-width="3" stroke-linecap="round"/>${closed ? cone(x, BAYY) : fee ? `<g transform="translate(${x} ${BAYY}) rotate(${-SLANT})"><circle cx="-16" r="8" fill="#ffc62e" stroke="#d99400" stroke-width="3"/><text x="-2" y="8" font-size="23" fill="var(--mark)">${fee}</text></g>` : ''}`;
         }).join('');
         svg.innerHTML = `<defs><clipPath id="pc"><rect width="${PILL}" height="24" rx="12"/></clipPath><clipPath id="cp"><rect width="${w}" height="${h}" rx="${SMALL_SCREEN.matches ? 0 : 18}"/></clipPath></defs><g clip-path="url(#cp)">
@@ -473,7 +534,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 <g id="lane"></g><g id="cars"></g><g id="edge"></g><g id="decks">${level.decks.map((d, k) => R.deckBusy(level, s, k) ? deck(d, k) : '').join('')}</g><g id="lane2"></g><g id="upper"></g><g id="edge2"></g><g id="spots"></g>${marker(spots[0][0], spots[0][1])}<g id="area"></g><g id="aside"></g><g id="line"></g><g id="walk"></g><g id="more" transform="translate(${pillAt})"><rect x="1.5" y="3" width="${PILL}" height="24" rx="12" fill="#0003"/><g clip-path="url(#pc)"><g class="bars"></g></g><rect width="${PILL}" height="24" rx="12" fill="none" stroke="#0005" stroke-width="1.2"/><rect x="8" y="4.5" width="${PILL - 16}" height="15" rx="7.5" fill="#fff"/><text x="${PILL / 2}" y="16.5" text-anchor="middle" font-size="12.5" fill="#1d2b22"></text></g></g>`;
         const at = (sel, ids) => {
             svg.querySelector(sel).innerHTML = ids.map(vehicle).join('');
-        }, all = level.vehicles.map((_, i) => i), bayed = s.bays.filter(Boolean).map(b => b.v);
+        };
+        const all = level.vehicles.map((_, i) => i);
+        const bayed = s.bays.filter(Boolean).map(b => b.v);
         at('#cars', all.filter(i => !s.out[i] && level.vehicles[i].up < 0).concat(bayed));
         at('#upper', all.filter(i => !s.out[i] && level.vehicles[i].up >= 0));
         level.vehicles.forEach((v, i) => {
@@ -519,7 +582,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 f(1);
                 return done();
             }
-            const t0 = performance.now(), d = ms / pace();
+            const t0 = performance.now();
+            const d = ms / pace();
             const step = t => {
                 if (e !== epoch)
                     return;
@@ -539,22 +603,32 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 // A vehicle on its way in also has a path and d, how far along it is. If it can't go all the way yet, it leaves the
 // lot anyway and holds on the road, but only where it is out of the way of every vehicle sent before it. Vehicles
 // therefore only ever wait for earlier ones, and can't deadlock.
-    let trips, waiting, still, live, held, order, pumping;   // still: standing in the lot or holding; live: not parked yet; held: vehicles due in each space
+    let trips;
+    let waiting;
+    let still;                         // standing in the lot or holding
+    let live;                          // not parked yet
+    let held;                          // vehicles due in each space
+    let order;
+    let pumping;
     function touch(p, len, q, len2, room) {             // do two vehicles at [x, y, degrees] overlap?
         if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 190)
             return false;
         const rect = ([x, y, a], l) => {
-            const c = Math.cos(a * Math.PI / 180), d = Math.sin(a * Math.PI / 180), h = R.HL(l) * C + room,
-                w = R.HW * C + room;
+            const c = Math.cos(a * Math.PI / 180);
+            const d = Math.sin(a * Math.PI / 180);
+            const h = R.HL(l) * C + room;
+            const w = R.HW * C + room;
             return {
                 c,
                 d,
                 p: [[h, w], [h, -w], [-h, -w], [-h, w]].map(([u, v]) => [x + u * c - v * d, y + u * d + v * c])
             };
         };
-        const A = rect(p, len), B = rect(q, len2);
+        const A = rect(p, len);
+        const B = rect(q, len2);
         for (const [c, d] of [[A.c, A.d], [-A.d, A.c], [B.c, B.d], [-B.d, B.c]]) {
-            const m = A.p.map(([x, y]) => x * c + y * d), n = B.p.map(([x, y]) => x * c + y * d);
+            const m = A.p.map(([x, y]) => x * c + y * d);
+            const n = B.p.map(([x, y]) => x * c + y * d);
             if (Math.max(...m) < Math.min(...n) || Math.max(...n) < Math.min(...m))
                 return false;
         }
@@ -566,10 +640,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // holds: it stops at the end and stands there, so what is already under way has to get past it, whichever was sent first.
     function clash(c, now, at = c.at, time = c.ms, holds = false) {
-        const ms = time / pace(), last = holds ? Math.max(ms, ...[...trips].map(o => o.t0 + o.time - now)) : ms, before = c.path ? [...still].filter(o => o.n < c.n) : [];
+        const ms = time / pace();
+        const last = holds ? Math.max(ms, ...[...trips].map(o => o.t0 + o.time - now)) : ms;
+        const before = c.path ? [...still].filter(o => o.n < c.n) : [];
         for (let t = 0; t <= last; t += 10) {
-            const p = at(Math.min(1, t / ms)),
-                hit = (q, o, room) => !(c.up !== o.up && inLot(p) && inLot(q)) && touch(p, c.len, q, o.len, room);   // decks pass over the lot
+            const p = at(Math.min(1, t / ms));
+            const hit = (q, o, room) => !(c.up !== o.up && inLot(p) && inLot(q)) && touch(p, c.len, q, o.len, room);   // decks pass over the lot
             for (const o of trips) {
                 const k = (now + t - o.t0) / o.time;
                 // stops: it will hold there
@@ -584,13 +660,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     const leg = (c, to) => {
-        const from = c.d, len = to - from;
+        const from = c.d;
+        const len = to - from;
         return {ms: 160 + len * 1.1, at: k => c.path.pose(from + len * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2))};
     };
 
 // The furthest place to hold: on the road beside or below the lot, clear of the rest of every earlier vehicle's path.
     function holdAt(c, now) {
-        const lot = [LX() + 3, TOP, LX() + level.cols * C - 3, TOP + level.rows * C - 3], early = [];
+        const lot = [LX() + 3, TOP, LX() + level.cols * C - 3, TOP + level.rows * C - 3];
+        const early = [];
         for (const o of live)
             if (o.n < c.n)
                 for (let d = o.d; d < o.path.len; d += 12) {
@@ -599,9 +677,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                         early.push([q, o]);
                 }
         for (let d = c.path.len; d > c.d + (c.d ? 45 : 12); d -= 14) {
-            const p = c.path.pose(d), a = p[2] * Math.PI / 180, h = R.HL(c.len) * C, w = R.HW * C,
-                ex = Math.abs(Math.cos(a)) * h + Math.abs(Math.sin(a)) * w,
-                ey = Math.abs(Math.sin(a)) * h + Math.abs(Math.cos(a)) * w;
+            const p = c.path.pose(d);
+            const a = p[2] * Math.PI / 180;
+            const h = R.HL(c.len) * C;
+            const w = R.HW * C;
+            const ex = Math.abs(Math.cos(a)) * h + Math.abs(Math.sin(a)) * w;
+            const ey = Math.abs(Math.sin(a)) * h + Math.abs(Math.cos(a)) * w;
             if (p[1] - ey < TOP)
                 continue;   // keep the avenue free
             if (p[0] + ex > lot[0] && p[0] - ex < lot[2] && p[1] - ey < lot[3])
@@ -631,7 +712,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function pump() {
-        const now = performance.now(), e = epoch, jump = calm.matches || document.hidden;
+        const now = performance.now();
+        const e = epoch;
+        const jump = calm.matches || document.hidden;
         for (const c of waiting.slice().sort((a, b) => (a.n || 0) - (b.n || 0))) {
             if (c.path)
                 Object.assign(c, leg(c, c.path.len), {stops: false});
@@ -673,8 +756,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Follow pts. The heading comes from the front and rear axles, so corners look right.
     function follow(pts, half, up) {
-        const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])),
-            len = seg.reduce((a, b) => a + b, 0), n = seg.length;
+        const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+        const len = seg.reduce((a, b) => a + b, 0);
+        const n = seg.length;
         const on = d => {                            // runs straight on past both ends
             let i = 0;
             while (i < n - 1 && d > seg[i])
@@ -684,7 +768,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         };
         return {
             len, pose: d => {
-                const a = on(d - half), b = on(d + half);
+                const a = on(d - half);
+                const b = on(d + half);
                 return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, 1, up * Math.max(0, 1 - d / 120)];
             }
         };
@@ -693,12 +778,22 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 // Straight out to the ring road, around it to the avenue, then into the bay. A vehicle coming from the right turns back on
 // itself, so it starts early and straightens out in the space; one coming straight up turns low. Otherwise they clip the
 // vehicles beside the space.
-    const EARLY_TURN = 36, LOW_TURN = 10, STRAIGHT = 60; // px; the last is how much of the way in is straight
+    const EARLY_TURN = 36;             // px
+    const LOW_TURN = 10;               // px
+    const STRAIGHT = 60;               // px; how much of the way in is straight
     function route(v, bay) {
-        const [cx, cy] = home(v), L = LX() - ROAD / 2, Rr = LX() + level.cols * C + ROAD / 2, B = H() - ROAD / 2, UP = LANE + LOW_TURN,
-            dx = R.DX[v.a], dy = R.DY[v.a], [bx, by] = berth(bay, v.len);
-        const t = Math.min(dx > .1 ? (Rr - cx) / dx : dx < -.1 ? (L - cx) / dx : 1e9, dy > .1 ? (B - cy) / dy : dy < -.1 ? (UP - cy) / dy : 1e9),
-            x = cx + dx * t, y = cy + dy * t, into = y0 => bx - (y0 - by) * SX / SY;
+        const [cx, cy] = home(v);
+        const L = LX() - ROAD / 2;
+        const Rr = LX() + level.cols * C + ROAD / 2;
+        const B = H() - ROAD / 2;
+        const UP = LANE + LOW_TURN;
+        const dx = R.DX[v.a];
+        const dy = R.DY[v.a];
+        const [bx, by] = berth(bay, v.len);
+        const t = Math.min(dx > .1 ? (Rr - cx) / dx : dx < -.1 ? (L - cx) / dx : 1e9, dy > .1 ? (B - cy) / dy : dy < -.1 ? (UP - cy) / dy : 1e9);
+        const x = cx + dx * t;
+        const y = cy + dy * t;
+        const into = y0 => bx - (y0 - by) * SX / SY;
         const p = [[cx, cy], [x, y]];
         if (y > UP + 1) {
             let side = x;
@@ -708,7 +803,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
             p.push([side, LANE]);
         }
-        const [fx, fy] = p.at(-1), ex = into(fy);
+        const [fx, fy] = p.at(-1);
+        const ex = into(fy);
         if (fx > ex)
             p.push([Math.min(fx, ex + EARLY_TURN), fy], [bx - STRAIGHT * SX, by + STRAIGHT * SY], [bx, by]);
         else
@@ -718,8 +814,14 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Back out of a bay, straighten up, and drive off to the right.
     function backOut(i) {
-        const g = car(i), [x, y] = g._p, back = LANE - y, x1 = x - back * SX / SY, off = W() + 100, m1 = 460,
-            m2 = 260 + (off - x1) * .9, ease = t => t * t * (3 - 2 * t);
+        const g = car(i);
+        const [x, y] = g._p;
+        const back = LANE - y;
+        const x1 = x - back * SX / SY;
+        const off = W() + 100;
+        const m1 = 460;
+        const m2 = 260 + (off - x1) * .9;
+        const ease = t => t * t * (3 - 2 * t);
         return {
             i, g, len: level.vehicles[i].len, up: 0, ms: m1 + m2, at: k => {
                 const t = k * (m1 + m2);
@@ -734,12 +836,17 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Someone from the front of the line walks over to place k in the waiting area.
     async function stepAside(q, k) {
-        const a = spots[0], b = waitSpot(k), box = svg.querySelector('#walk');
+        const a = spots[0];
+        const b = waitSpot(k);
+        const box = svg.querySelector('#walk');
         box.insertAdjacentHTML('beforeend', `<g>${person(q)}</g>`);
-        const g = box.lastChild, legs = g.querySelectorAll('.legs ellipse'), len = b[0] - a[0];
+        const g = box.lastChild;
+        const legs = g.querySelectorAll('.legs ellipse');
+        const len = b[0] - a[0];
         await tween(250 + len * 1.3, t => {
-            const x = a[0] + len * t, y = a[1] + (b[1] - a[1]) * t + Math.sin(Math.PI * t) * 14,
-                w = Math.sin(len * t / 7);
+            const x = a[0] + len * t;
+            const y = a[1] + (b[1] - a[1]) * t + Math.sin(Math.PI * t) * 14;
+            const w = Math.sin(len * t / 7);
             g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(w * 7).toFixed(1)}) scale(${1 - .34 * t})`);
             legs[0].setAttribute('cx', w * 7);
             legs[1].setAttribute('cx', -w * 7);
@@ -750,22 +857,29 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // One passenger walks from the front of the line, along the curb, and in at the front of the vehicle.
     async function walk(q, l, from) {
-        const v = level.vehicles[l.v], [cx, cy] = berth(l.bay, v.len),
-            h = R.HL(v.len) * C - 6, [a, b] = seat(v.len, l.n - 1);
-        const door = cx + h * SX + 6,
-            p = [from.slice(0, 2), [from[0] + Math.sign(door - from[0]) * 10, Q - 9], [door, Q - 9], [cx + h * SX, cy - h * SY], [cx + a * SX + b * SY, cy + b * SX - a * SY]];
+        const v = level.vehicles[l.v];
+        const [cx, cy] = berth(l.bay, v.len);
+        const h = R.HL(v.len) * C - 6;
+        const [a, b] = seat(v.len, l.n - 1);
+        const door = cx + h * SX + 6;
+        const p = [from.slice(0, 2), [from[0] + Math.sign(door - from[0]) * 10, Q - 9], [door, Q - 9], [cx + h * SX, cy - h * SY], [cx + a * SX + b * SY, cy + b * SX - a * SY]];
         const box = svg.querySelector('#walk');
         box.insertAdjacentHTML('beforeend', `<g>${person(q)}</g>`);
-        const g = box.lastChild, legs = g.querySelectorAll('.legs ellipse');
-        const seg = p.slice(1).map((c, i) => Math.hypot(c[0] - p[i][0], c[1] - p[i][1])),
-            len = seg.reduce((m, n) => m + n, 0);
+        const g = box.lastChild;
+        const legs = g.querySelectorAll('.legs ellipse');
+        const seg = p.slice(1).map((c, i) => Math.hypot(c[0] - p[i][0], c[1] - p[i][1]));
+        const len = seg.reduce((m, n) => m + n, 0);
         let face = 0;
         await tween(300 + len * 1.15, t => {
-            let d = len * t, i = 0;
+            let d = len * t;
+            let i = 0;
             while (i < seg.length - 1 && d > seg[i])
                 d -= seg[i++];
-            const f = seg[i] ? d / seg[i] : 0, dx = p[i + 1][0] - p[i][0], dy = p[i + 1][1] - p[i][1],
-                want = Math.atan2(dy, dx) * 180 / Math.PI, step = len * t / 7;
+            const f = seg[i] ? d / seg[i] : 0;
+            const dx = p[i + 1][0] - p[i][0];
+            const dy = p[i + 1][1] - p[i][1];
+            const want = Math.atan2(dy, dx) * 180 / Math.PI;
+            const step = len * t / 7;
             face += (((want - face + 540) % 360) - 180) * .3;
             g.setAttribute('transform', `translate(${(p[i][0] + dx * f).toFixed(1)} ${(p[i][1] + dy * f).toFixed(1)}) rotate(${(face + Math.sin(step) * 7).toFixed(1)}) scale(${i === seg.length - 1 ? 1 - .45 * f : from[2] + (1 - from[2]) * Math.min(1, t * 5)})`);
             legs[0].setAttribute('cx', Math.sin(step) * 7);
@@ -777,14 +891,18 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function playMove(i, bay, log, lifted) {
-        const e = epoch, v = level.vehicles[i], g = car(i), half = v.len * C * .25,
-            up = v.up >= 0 ? 1 : 0, [bx, by] = berth(bay, v.len);
+        const e = epoch;
+        const v = level.vehicles[i];
+        const g = car(i);
+        const half = v.len * C * .25;
+        const up = v.up >= 0 ? 1 : 0;
+        const [bx, by] = berth(bay, v.len);
         lane(-1);
         park(g, false);
         g.parentNode.append(g);
         vis++;
-        const open = bayFree[bay],
-            trip = {i, g, len: v.len, up, n: ++order, d: 0, path: follow(route(v, bay), half, up), open: !held[bay]++};
+        const open = bayFree[bay];
+        const trip = {i, g, len: v.len, up, n: ++order, d: 0, path: follow(route(v, bay), half, up), open: !held[bay]++};
         still.add(trip);
         g.classList.add('queued');
         const off = () => {
@@ -793,7 +911,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         };
         const go = (async () => {
             if (lifted) {
-                const [a, b] = home(v), r0 = v.a * 45, turn = ((-SLANT - r0 + 540) % 360) - 180;
+                const [a, b] = home(v);
+                const r0 = v.a * 45;
+                const turn = ((-SLANT - r0 + 540) % 360) - 180;
                 await open;
                 still.delete(trip);
                 g.classList.remove('queued');
@@ -801,7 +921,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 sound('lift');
                 svg.querySelector('#upper').append(g);
                 await tween(1100, t => {
-                    const q = t * t * (3 - 2 * t), z = Math.sin(Math.PI * t);
+                    const q = t * t * (3 - 2 * t);
+                    const z = Math.sin(Math.PI * t);
                     put(g, a + (bx - a) * q, b + (by - b) * q - z * 30, r0 + turn * q, 1 + z * .3, z * 3);
                 });
             }
@@ -868,8 +989,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                     await Promise.all(steps);
                     continue;
                 }
-                const spare = l.aside && svg.querySelector(`#aside .man[data-q="${l.q}"]`),
-                    place = l.aside ? waitSpot(l.q - l.base) : spots[0];
+                const spare = l.aside && svg.querySelector(`#aside .man[data-q="${l.q}"]`);
+                const place = l.aside ? waitSpot(l.q - l.base) : spots[0];
                 (spare || svg.querySelector(`#line .man[data-q="${l.q}"]`))?.remove();
                 if (l.aside) {
                     if (!svg.querySelector('#aside .man'))
@@ -906,7 +1027,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             if (v.under === k && !s.out[i]) {
                 const t = document.createElementNS('http://www.w3.org/2000/svg', 'g');
                 t.innerHTML = vehicle(i);
-                const n = t.firstChild, g = car(i);
+                const n = t.firstChild;
+                const g = car(i);
                 for (const a of ['tabindex', 'role', 'aria-label'])
                     g.setAttribute(a, n.getAttribute(a));
                 g.removeAttribute('aria-hidden');
@@ -956,7 +1078,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // What stops vehicle i, when b is its blocker: the distance to it in cells, and the deck, if it is a deck or something under one.
     function stop(i, b) {
-        const v = level.vehicles[i], w = level.vehicles[b];
+        const v = level.vehicles[i];
+        const w = level.vehicles[b];
         return v.up < 0 && w.up >= 0 ? {gap: R.deckGap(v, level.decks[w.up]), roof: w.up}
             : {gap: R.gapTo(v, w, v.a, R.GRAZE), roof: covered(b) ? w.under : -1};
     }
@@ -975,7 +1098,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             setPick('');
         if (covered(i))
             return say('Clear the deck to free what’s underneath.');
-        const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`, b = R.blocker(level, s, i);
+        const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`;
+        const b = R.blocker(level, s, i);
         if (pick === 'swap')
             return pickSwap(i);
         if (pick === 'valet')
@@ -985,7 +1109,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (pick === 'lift' && !liftable(i))
             return say(b < 0 ? `That ${name} can drive out by itself.` : `That ${name} is partly under the deck.`);
         if (b >= 0 && pick !== 'lift') {
-            const g = car(i), v = level.vehicles[i], [x, y] = home(v), {gap: room, roof} = stop(i, b), gap = room * C + 3;
+            const g = car(i);
+            const v = level.vehicles[i];
+            const [x, y] = home(v);
+            const {gap: room, roof} = stop(i, b);
+            const gap = room * C + 3;
             flash(roof >= 0 ? svg.querySelector(`.deck[data-d="${roof}"]`) : car(b));
             sound('bump', 0, (200 + gap * 1.5) / 2 / pace());      // when it touches
             tween(200 + gap * 1.5, t => {
@@ -1001,7 +1129,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
             return;
         }
-        const lift = pick === 'lift', fee = spacePrice(), cost = fee + (lift ? price('lift') : 0);
+        const lift = pick === 'lift';
+        const fee = spacePrice();
+        const cost = fee + (lift ? price('lift') : 0);
         if (save.coins < cost)
             return say(`You need ${cost} coins for that.`);   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
         if (fee && !confirmed(i, cost, lift))
@@ -1013,9 +1143,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             pay('space', fee);
         if (lift || fee)
             setPick('');
-        const log = [], base = s.aside?.base, up = level.vehicles[i].up,
-            mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length,
-            waited = R.decksOnly(level, s), dug = R.dugOut(level, s, i);      // for every move, even an airlift: it also notes what is in the way
+        const log = [];
+        const base = s.aside?.base;
+        const up = level.vehicles[i].up;
+        const mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length;
+        const waited = R.decksOnly(level, s);
+        const dug = R.dugOut(level, s, i);      // for every move, even an airlift: it also notes what is in the way
         if (!lift && R.isEarly(level, s, i))
             s.early = (s.early || 0) + 1;
         const roomy = !lift && R.madeRoom(unturned(), s, i) >= ROOM;     // an airlift needs no room
@@ -1070,9 +1203,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function liftable(i) {
         if (s.out[i] || covered(i) || R.blocker(level, s, i) < 0)
             return false;
-        const v = level.vehicles[i], c = R.DX[v.a], d = R.DY[v.a];
+        const v = level.vehicles[i];
+        const c = R.DX[v.a];
+        const d = R.DY[v.a];
         return v.up >= 0 || !level.decks.some((k, n) => R.deckBusy(level, s, n) && [-1, -.75, -.5, -.25, 0, .25, .5, .75, 1].some(p => [-1, 0, 1].some(q => {
-            const x = v.x + p * R.HL(v.len) * c - q * R.HW * d, y = v.y + p * R.HL(v.len) * d + q * R.HW * c;
+            const x = v.x + p * R.HL(v.len) * c - q * R.HW * d;
+            const y = v.y + p * R.HL(v.len) * d + q * R.HW * c;
             return x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h;
         })));
     }
@@ -1109,14 +1245,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!box)
             return;
         box.innerHTML = pick !== 'valet' || first < 0 ? '' : spotsFor(first).map(({way, to}) => {
-            const v = level.vehicles[first], L = R.HL(v.len) * C, w = R.HW * C, d = Math.hypot(to[0] - v.x, to[1] - v.y) * C * way,
-                x = d + way * (L - 9), far = d + way * L;
+            const v = level.vehicles[first];
+            const L = R.HL(v.len) * C;
+            const w = R.HW * C;
+            const d = Math.hypot(to[0] - v.x, to[1] - v.y) * C * way;
+            const x = d + way * (L - 9);
+            const far = d + way * L;
             return `<g class="spot" data-way="${way}" tabindex="0" role="button" aria-label="Move it ${way > 0 ? 'forward' : 'back'}" transform="translate(${home(v)}) rotate(${v.a * 45})"><rect class="go" x="${d - L}" y="${-w}" width="${2 * L}" height="${2 * w}" rx="7"/><path d="M${x - way * 6}-7 ${x} 0 ${x - way * 6} 7"/><rect x="${Math.min(0, far)}" y="${-w - 4}" width="${Math.abs(far)}" height="${2 * w + 8}" fill="#0000"/></g>`;
         }).join('');
     }
 
     function pickValet(i) {
-        const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`, {spots, trap} = R.valet(level, s, i);
+        const name = `${COLORS[s.colors[i]][0]} ${KIND[level.vehicles[i].len]}`;
+        const {spots, trap} = R.valet(level, s, i);
         if (!spots.length)
             return say(trap ? `Moving that ${name} would trap vehicles for good.` : `That ${name} has no room to move.`);
         setPick('valet', i === first ? -1 : i);
@@ -1125,10 +1266,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Like the other power-ups that change the lot, this settles the board first, so no one is still driving through it.
     function moveTo(way) {
-        const i = first, spot = spotsFor(i).find(p => p.way === way);
+        const i = first;
+        const spot = spotsFor(i).find(p => p.way === way);
         if (!spot || shuffling || !$('over').hidden || !afford('valet'))
             return;
-        const v = level.vehicles[i], from = home(v);
+        const v = level.vehicles[i];
+        const from = home(v);
         pay('valet');
         R.noteValet(level, s, i);
         const roomy = R.madeRoom(unturned(), s, i, way) >= ROOM;
@@ -1139,7 +1282,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (roomy)
             feat('room');
         store();
-        const g = car(i), to = home(level.vehicles[i]), up = v.up >= 0 ? .25 : 0;
+        const g = car(i);
+        const to = home(level.vehicles[i]);
+        const up = v.up >= 0 ? .25 : 0;
         shuffling = true;
         sound('roll', v.len);
         tween(300 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 2.5, k => {
@@ -1164,7 +1309,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         if (!afford('swap'))
             return;
-        const a = first, was = [s.colors[a], s.colors[i]];
+        const a = first;
+        const was = [s.colors[a], s.colors[i]];
         pay('swap');
         [s.colors[a], s.colors[i]] = [was[1], was[0]];
         s.dig = null;
@@ -1232,7 +1378,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         setPick('');
         hide();
         pay('hold');
-        const log = [], c = COLORS[level.queue[s.q]][0], n = R.setAside(level, s, log), base = log[0].from;
+        const log = [];
+        const c = COLORS[level.queue[s.q]][0];
+        const n = R.setAside(level, s, log);
+        const base = log[0].from;
         convoy(log);
         for (const l of log)
             if (l.aside)
@@ -1280,7 +1429,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function paint(i, c) {
-        const g = car(i), [name, fill, ink, shine] = COLORS[c];
+        const g = car(i);
+        const [name, fill, ink, shine] = COLORS[c];
         g.querySelector('.roof')?.setAttribute('fill-opacity', shine);
         g.querySelectorAll('.paint').forEach(e => e.setAttribute('fill', fill));
         g.querySelector('.arrow').setAttribute('stroke', ink);
@@ -1291,8 +1441,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Every parked vehicle runs through a few colors before landing on its new one, in a wave from left to right.
     function repaint(old) {
-        const used = [...new Set(level.colors)], ids = level.vehicles.map((_, i) => i).filter(i => !s.out[i]), now = {},
-            STEPS = 7;
+        const used = [...new Set(level.colors)];
+        const ids = level.vehicles.map((_, i) => i).filter(i => !s.out[i]);
+        const now = {};
+        const STEPS = 7;
         let tick = -1;
         const show = (i, c) => {
             if (now[i] !== c) {
@@ -1376,7 +1528,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 // Show a price on a button. A new one turns into place like a dial: down when it goes up, and up when it goes down. The text is
 // the new price from the start, and the old one is only drawn (by the style sheet), so that nothing reads both.
     function dial(button, n) {
-        const d = button.querySelector('.dial span'), old = d.textContent;
+        const d = button.querySelector('.dial span');
+        const old = d.textContent;
         if (old === String(n))
             return;
         d.getAnimations().forEach(a => a.cancel());
@@ -1399,7 +1552,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const AT_ONCE = ['hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
     function mirror() {
         for (const k of QUICK) {
-            const b = $('quick').querySelector(`[data-for=${k}]`), full = $(k);
+            const b = $('quick').querySelector(`[data-for=${k}]`);
+            const full = $(k);
             b.hidden = full.hidden;
             b.setAttribute('aria-disabled', full.disabled);      // it can still be tapped, to say what it is
             b.setAttribute('aria-pressed', armed === k || full.getAttribute('aria-pressed') === 'true');
@@ -1446,7 +1600,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function aboveLot() {
         $('box').classList.add('jam');
         $('box').style.marginTop = '';
-        const lot = svg.getBoundingClientRect().top + TOP * svg.getScreenCTM().d, r = $('box').getBoundingClientRect();
+        const lot = svg.getBoundingClientRect().top + TOP * svg.getScreenCTM().d;
+        const r = $('box').getBoundingClientRect();
         $('box').style.marginTop = `${Math.max(0, lot - 8 - r.bottom)}px`;
     }
 
@@ -1482,7 +1637,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const cheer = k => say(`${ACH.find(a => a[0] === k)[1]}! Now win the level.`, 'win');
 
     function win() {
-        const n = save.n, isNew = n >= save.max, broke = n >= COUNTS_FROM && save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
+        const n = save.n;
+        const isNew = n >= save.max;              // not a replay from an older version of the game
+        const broke = n >= COUNTS_FROM && save.coins < 25;
+        const rows = [];
         const add = (t, c) => {
             rows.push([t, c]);
             save.coins += c;
@@ -1515,7 +1673,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (save.coins >= BANK)                   // checked last: the other rewards can push you over
             pay(ACH.find(([k]) => k === 'bank'));
         countUses();
-        const next = save.max = Math.max(save.max, n + 1), total = rows.reduce((a, r) => a + r[1], 0);
+        const next = save.max = Math.max(save.max, n + 1);
+        const total = rows.reduce((a, r) => a + r[1], 0);
         hud();
         sound('win');
         moved = false;
@@ -1543,7 +1702,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // The same name for everyone on the same day, so that friends can compare scores. The day is the player's own, not UTC.
     function daily() {
-        const d = new Date(), two = n => String(n).padStart(2, '0');
+        const d = new Date();
+        const two = n => String(n).padStart(2, '0');
         return `Daily ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
     }
 
@@ -1616,7 +1776,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Opens over the high scores, and puts them back as they were, with whatever was typed for the next game.
     function openStats() {
-        const behind = [...$('box').childNodes], list = $('box').querySelector('.scroll'), top = list.scrollTop;
+        const behind = [...$('box').childNodes];
+        const list = $('box').querySelector('.scroll');
+        const top = list.scrollTop;
         statsPage(() => {
             $('box').replaceChildren(...behind);
             list.scrollTop = top;
@@ -1675,7 +1837,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return true;
         }
         catch {
-            const from = document.activeElement, t = document.createElement('textarea');
+            const from = document.activeElement;
+            const t = document.createElement('textarea');
             t.value = text;
             t.style.cssText = 'position:fixed;top:0;opacity:0';
             $('box').append(t);
@@ -1690,7 +1853,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 // Over the high scores for a moment, when the game just finished beat the ones before it. As a heading, it pushed the buttons
 // beside it to another row.
     function newBest() {
-        const best = ranked(scores), top = list => list.length > 1 && list[0].date === save.ended;
+        const best = ranked(scores);
+        const top = list => list.length > 1 && list[0].date === save.ended;
         const text = top(best) ? 'New high score!' : top(best.filter(r => modeOf(r) === save.mode)) ? `New best on ${MODES[save.mode][0]}!` : '';
         if (!text)
             return;
@@ -1707,9 +1871,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function board() {
         setPick('');
         const best = ranked(scores);
-        const list = best.filter(r => only === 'all' || modeOf(r) === only),
-            mine = list.findIndex(r => r.date === save.ended),
-            last = best.find(r => r.date === save.ended);         // the game just finished, also when the filter hides it
+        const list = best.filter(r => only === 'all' || modeOf(r) === only);
+        const mine = list.findIndex(r => r.date === save.ended);
+        const last = best.find(r => r.date === save.ended);         // the game just finished, also when the filter hides it
         const row = (r, k) => `<tr class="${k === mine ? 'mine' : ''}"><td>${k + 1}</td><td><b>${new Date(r.date).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
@@ -1719,7 +1883,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const filter = `<select id="only" aria-label="Show difficulty">${[['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${t}</option>`).join('')}</select>`;    // a menu, so as not to look like the choice for the next game
         const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
             : `<div class="scroll scores">${rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`}</div>`;
-        const name = $('nn')?.value, mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;   // keep what was typed when the filter changes
+        // Keep what was typed when the filter changes.
+        const name = $('nn')?.value;
+        const mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;
         const head = `<h2 id="bt">${scores.length ? 'High scores' : 'New game'}</h2>`;
         panel(`${scores.length ? `<div class="head">${head}<div class="tools">${filter}<button type="button" id="stats">Stats</button>${last ? '<button type="button" id="share" title="Copy this game’s result, to paste into a message"><span aria-live="polite">Share</span></button>' : ''}</div></div>` : head}${table}<form id="nf">${scores.length ? '<h2>Next game</h2>' : '<b>Pick a difficulty</b>'}<div class="seg pick" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, [t, n, c]]) => `<label><input type="radio" name="mode" id="m-${k}" value="${k}" ${k === mode ? 'checked' : ''}><span><b>${t}</b><small>${n} free spaces</small><small>${c} coins to start</small></span></label>`).join('')}</div>
 <label for="nn">Venue</label><div class="venue"><input id="nn" maxlength="40" autocomplete="off" value="${esc(name ?? venue())}"><button type="button" id="nd" title="Today’s venue, the same for everyone">Daily</button></div><small>The venue sets the levels. ${scores.length ? `${TAP} a score to replay its venue.` : 'Reuse a name to replay the same ones.'}</small><button class="big">Start new game</button></form>`, true);
@@ -1778,8 +1944,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 // The colors of everyone who got a ride in this game, in the order that levels bring them in. Finished levels aren't kept,
 // but the last one had every color of the ones before it.
     function servedColors() {
-        const before = save.max > 1 ? R.makeLevel(save.max - 1, R.seedOf(save.name), level.bays, level.paid).queue : [],
-            here = level.queue.slice(0, s.q).filter((c, k) => !s.aside || k < s.aside.from || k >= s.aside.from + s.aside.n);
+        const before = save.max > 1 ? R.makeLevel(save.max - 1, R.seedOf(save.name), level.bays, level.paid).queue : [];
+        const here = level.queue.slice(0, s.q).filter((c, k) => !s.aside || k < s.aside.from || k >= s.aside.from + s.aside.n);
         return [...new Set([...before, ...here])].sort((a, b) => a - b);
     }
 
@@ -1821,7 +1987,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function stuckBox() {
-        const fee = spacePrice(), need = COLORS[level.queue[s.q]][0];
+        const fee = spacePrice();
+        const need = COLORS[level.queue[s.q]][0];
         show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices"><button class="big" id="sr">Restart level</button>${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < price('hold') ? 'disabled' : ''}>Waiting area for ${price('hold')} coins</button>` : ''}<button class="alt" id="se">End game</button></div>`);
         aboveLot();
         settleIn();
@@ -1868,17 +2035,24 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // The part of w's outline that v would run into.
     function contact(v, w) {
-        const c = R.DX[v.a], d = R.DY[v.a], P = R.corners(w), side = ([x, y]) => (y - v.y) * c - (x - v.x) * d;
+        const c = R.DX[v.a];
+        const d = R.DY[v.a];
+        const P = R.corners(w);
+        const side = ([x, y]) => (y - v.y) * c - (x - v.x) * d;
         let p = '';
         P.forEach((a, i) => {
-            const b = P[(i + 1) % 4], out = [(a[0] + b[0]) / 2 - w.x, (a[1] + b[1]) / 2 - w.y];
+            const b = P[(i + 1) % 4];
+            const out = [(a[0] + b[0]) / 2 - w.x, (a[1] + b[1]) / 2 - w.y];
             if (out[0] * c + out[1] * d > -.1 * Math.hypot(...out))
                 return;   // faces away
-            const t0 = side(a), t1 = side(b), at = t => {
+            const t0 = side(a);
+            const t1 = side(b);
+            const at = t => {
                 const f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1)));
                 return [LX() + (a[0] + (b[0] - a[0]) * f) * C, TOP + (a[1] + (b[1] - a[1]) * f) * C];
             };
-            const lo = Math.max(Math.min(t0, t1), -R.HW), hi = Math.min(Math.max(t0, t1), R.HW);
+            const lo = Math.max(Math.min(t0, t1), -R.HW);
+            const hi = Math.min(Math.max(t0, t1), R.HW);
             if (hi - lo > .02)
                 p += `M${at(lo).map(n => n.toFixed(1))}L${at(hi).map(n => n.toFixed(1))}`;
         });
@@ -1898,8 +2072,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         if (i < 0 || s.out[i] || covered(i))
             return;
-        const v = level.vehicles[i], b = R.blocker(level, s, i), {gap, roof} = b >= 0 ? stop(i, b) : {roof: -1}, [x, y] = home(v), nose = R.HL(v.len) * C + 5,
-            w = (R.HW - R.GRAZE) * C;   // the beam is as wide as the path that must be clear
+        const v = level.vehicles[i];
+        const b = R.blocker(level, s, i);
+        const {gap, roof} = b >= 0 ? stop(i, b) : {roof: -1};
+        const [x, y] = home(v);
+        const nose = R.HL(v.len) * C + 5;
+        const w = (R.HW - R.GRAZE) * C;   // the beam is as wide as the path that must be clear
         const len = (b >= 0 ? gap * C : R.toEdge(v, level.cols, level.rows) * C + 26) - 5;
         if (roof >= 0)
             svg.querySelector(`.deck[data-d="${roof}"]`)?.classList.add('blk');
@@ -1907,7 +2085,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             svg.querySelector(v.up >= 0 ? '#edge2' : '#edge').innerHTML = contact(v, level.vehicles[b]);
         let h = '';
         if (len > 5) {
-            const n = Math.max(1, Math.round(len / 17)), step = len / n;
+            const n = Math.max(1, Math.round(len / 17));
+            const step = len / n;
             h = `<defs><linearGradient id="beam"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="${b < 0 ? 0 : .16}"/></linearGradient></defs><path d="M${nose} ${-w}H${nose + len - 5}q5 0 5 5V${w - 5}q0 5-5 5H${nose}z" fill="url(#beam)"/>`;
             for (let k = 0; k < n; k++) {
                 const c = nose + (k + .5) * step;
@@ -1921,10 +2100,16 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function nearest(e) {
         if (e.pointerType === 'mouse' || e.target.closest?.('.parked'))
             return -1;
-        const m = svg.getScreenCTM(), x = (e.clientX - m.e) / m.a, y = (e.clientY - m.f) / m.d, onDeck = !!e.target.closest?.('.deck');
+        const m = svg.getScreenCTM();
+        const x = (e.clientX - m.e) / m.a;
+        const y = (e.clientY - m.f) / m.d;
+        const onDeck = !!e.target.closest?.('.deck');
         const near = level.vehicles.map((v, i) => {
-            const [a, b] = home(v), c = R.DX[v.a], d = R.DY[v.a], u = Math.abs((x - a) * c + (y - b) * d) - R.HL(v.len) * C,
-                w = Math.abs((y - b) * c - (x - a) * d) - R.HW * C;
+            const [a, b] = home(v);
+            const c = R.DX[v.a];
+            const d = R.DY[v.a];
+            const u = Math.abs((x - a) * c + (y - b) * d) - R.HL(v.len) * C;
+            const w = Math.abs((y - b) * c - (x - a) * d) - R.HW * C;
             return [Math.hypot(Math.max(0, u), Math.max(0, w)) * m.a, i];
         }).filter(([, i]) => !s.out[i] && !covered(i) && (!onDeck || level.vehicles[i].up >= 0)).sort((p, q) => p[0] - q[0]);
         return near.length && near[0][0] <= REACH && !(near[1]?.[0] - near[0][0] < 2) ? near[0][1] : -1;
@@ -1932,7 +2117,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Touch has no hover. A finger that rests on a vehicle shows its way out instead, and can slide on to others. Lifting it
 // sends nothing.
-    let touching = false, press = null, looking = false;     // press: the finger that is down, {id, x, y, timer}. looking: it rested long enough
+    let touching = false;
+    let press = null;                  // the finger that is down, {id, x, y, timer}
+    let looking = false;               // it rested long enough
     function vehicleAt(x, y) {
         const e = {target: document.elementFromPoint(x, y) || svg, clientX: x, clientY: y, pointerType: 'touch'};
         return which(e) >= 0 ? which(e) : nearest(e);
@@ -2010,7 +2197,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     svg.addEventListener('focusout', () => lane(-1));
     svg.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') {
-            const i = which(e), spot = e.target.closest?.('.spot');
+            const i = which(e);
+            const spot = e.target.closest?.('.spot');
             if (spot) {
                 e.preventDefault();
                 moveTo(+spot.dataset.way);
@@ -2109,7 +2297,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         catch { /* no storage */ }
         if (from && !from.mode) {                    // saved before difficulties: 4 spaces
             from.mode = 'hard';
-            const g = from.game, extra = g?.s ? g.s.bays.length - 4 - (g.s.temp >= 0 ? 1 : 0) : 0;
+            const g = from.game;
+            const extra = g?.s ? g.s.bays.length - 4 - (g.s.temp >= 0 ? 1 : 0) : 0;
             if (extra > 0)
                 from.coins += 120 * extra;   // extra spaces are gone: refund, and leave them open for this level
         }

@@ -32,7 +32,9 @@ test('levels are repeatable, and the venue name decides them', () => {
 
 test('seats and riders match for every color', () => {
     for (const n of LEVELS) {
-        const level = levelFor(n), seats = {}, riders = {};
+        const level = levelFor(n);
+        const seats = {};
+        const riders = {};
         level.vehicles.forEach((v, i) => { seats[level.colors[i]] = (seats[level.colors[i]] || 0) + R.SEATS[v.len]; });
         level.queue.forEach(c => { riders[c] = (riders[c] || 0) + 1; });
         assert.deepEqual(seats, riders, `level ${n}`);
@@ -52,7 +54,8 @@ test('vehicles on the same layer never overlap', () => {
 test('every level can be won with 4 spaces and no power-ups', () => {
     for (const seed of [0, R.seedOf('Velvet Fox Casino'), R.seedOf('Marlowe Arena')])
         for (const n of seed ? LEVELS.slice(0, 20) : LEVELS) {
-            const level = levelFor(n, seed), s = R.start(level);
+            const level = levelFor(n, seed);
+            const s = R.start(level);
             play(level, s, level.plan);
             assert.ok(R.won(level, s), `level ${n}`);
         }
@@ -60,7 +63,9 @@ test('every level can be won with 4 spaces and no power-ups', () => {
 
 test("the solver's answers work under the real rules", () => {
     for (const n of LEVELS) {
-        const level = levelFor(n), {moves} = R.solve(level, R.start(level)), s = R.start(level);
+        const level = levelFor(n);
+        const {moves} = R.solve(level, R.start(level));
+        const s = R.start(level);
         assert.ok(moves, `level ${n}`);
         play(level, s, moves);
         assert.ok(R.won(level, s), `level ${n}`);
@@ -69,7 +74,8 @@ test("the solver's answers work under the real rules", () => {
 
 test('a color shuffle leaves a position that can be won', () => {
     for (const n of LEVELS) {
-        const level = levelFor(n), s = R.start(level);
+        const level = levelFor(n);
+        const s = R.start(level);
         play(level, s, level.plan.slice(0, 5));
         if (over(level, s))
             continue;
@@ -81,10 +87,13 @@ test('a color shuffle leaves a position that can be won', () => {
 test('paid spaces fill last and in order, and the solver never counts on them', () => {
     const used = [0, 0];
     for (let n = 5; n <= 40; n++) {
-        const level = {...levelFor(n), paid: 2}, s = R.start(level), r = R.rng(n);
+        const level = {...levelFor(n), paid: 2};
+        const s = R.start(level);
+        const r = R.rng(n);
         assert.equal(s.bays.length, 6);
         while (!R.won(level, s) && s.bays.includes(null)) {
-            const free = s.bays.slice(0, 4).includes(null), next = R.paidSpace(level, s);
+            const free = s.bays.slice(0, 4).includes(null);
+            const next = R.paidSpace(level, s);
             assert.equal(R.stuck(level, s), !free);
             assert.equal(next >= 0, !free);
             if (!free) {
@@ -109,7 +118,10 @@ test('paid spaces fill last and in order, and the solver never counts on them', 
 test('with a waiting area, everyone still boards exactly once, in their own color', () => {
     let used = 0;
     for (let n = 3; n <= 40; n++) {
-        const level = levelFor(n, 0, 5), r = R.rng(n + 99), s = R.start(level), boarded = new Set();
+        const level = levelFor(n, 0, 5);
+        const r = R.rng(n + 99);
+        const s = R.start(level);
+        const boarded = new Set();
         while (!over(level, s)) {
             const log = [];
             if (!s.aside && r() < .3) {
@@ -134,9 +146,12 @@ test('with a waiting area, everyone still boards exactly once, in their own colo
 test('a deck can be cleared last with a blocked vehicle still sticking out from under it', () => {
     let partly = 0;
     for (const n of LEVELS) {
-        const level = levelFor(n, 0, 99), s = R.start(level), V = level.vehicles;
+        const level = levelFor(n, 0, 99);
+        const s = R.start(level);
+        const V = level.vehicles;
         for (let free; (free = R.freeList(level, s)).length;) {
-            const i = free.find(j => V[j].up < 0) ?? free[0], d = V[i].up;   // the deck waits until nothing else can leave
+            const i = free.find(j => V[j].up < 0) ?? free[0];   // the deck waits until nothing else can leave
+            const d = V[i].up;
             assert.equal(R.decksOnly(level, s), d >= 0, `level ${n}`);
             partly += d >= 0 && V.some((v, j) => !s.out[j] && v.up < 0 && v.under < 0);
             R.send(level, s, i);
@@ -148,13 +163,16 @@ test('a deck can be cleared last with a blocked vehicle still sticking out from 
 
 test('a call is early by choice only when a match for the front was free', () => {
     const GAMES = 10;   // for each level: having no match free is rare, so one game each could miss it
-    let forced = 0, chosen = 0;
+    let forced = 0;
+    let chosen = 0;
     for (let n = 2; n <= 12; n++) {
-        const level = levelFor(n), r = R.rng(n);
+        const level = levelFor(n);
+        const r = R.rng(n);
         for (let k = 0; k < GAMES; k++) {
             const s = R.start(level);
             while (!over(level, s)) {
-                const free = R.freeList(level, s), match = free.filter(i => s.colors[i] === level.queue[s.q]);
+                const free = R.freeList(level, s);
+                const match = free.filter(i => s.colors[i] === level.queue[s.q]);
                 for (const i of free) {
                     const other = !match.includes(i);
                     assert.equal(R.isEarly(level, s, i), other && match.length > 0, `level ${n}`);
@@ -174,7 +192,8 @@ test('special nights take turns from level 6, and leave the other levels alone',
     assert.deepEqual(nights, LEVELS.filter(n => n >= 6 && n % 3 === 0));
     assert.deepEqual(nights.slice(0, 4).map(n => levelFor(n).night), ['bus', 'slant', 'deck', 'bus']);
     for (const n of nights) {
-        const {night, vehicles, decks, cols, rows} = levelFor(n), text = `level ${n}`;
+        const {night, vehicles, decks, cols, rows} = levelFor(n);
+        const text = `level ${n}`;
         if (night === 'bus')
             assert.ok(vehicles.every(v => v.len === 3), text);
         else if (night === 'slant')
@@ -188,25 +207,31 @@ test('special nights take turns from level 6, and leave the other levels alone',
 
 test('a turned lot is the same puzzle', () => {
     for (const n of LEVELS) {
-        const level = levelFor(n), turned = R.turn(level);
+        const level = levelFor(n);
+        const turned = R.turn(level);
         assert.deepEqual([turned.cols, turned.rows], [level.rows, level.cols]);
         assert.deepEqual(R.place(turned, {}).blockers, level.blockers, `level ${n}`);      // worked out again from the new places
         turned.vehicles.forEach((v, i) => {
-            const [x, y] = R.turnBack(turned, [v.x, v.y]), w = level.vehicles[i];
+            const [x, y] = R.turnBack(turned, [v.x, v.y]);
+            const w = level.vehicles[i];
             assert.ok(Math.hypot(x - w.x, y - w.y) < 1e-9, `level ${n}`);
         });
     }
 });
 
 test('a valet move keeps the lot sound', () => {
-    let moves = 0, reached = 0;
+    let moves = 0;
+    let reached = 0;
     for (const n of LEVELS.slice(3, 40)) {
         let level = levelFor(n, 0, 12);   // enough spaces that random play can still finish
-        const s = R.start(level), r = R.rng(n), before = JSON.stringify(level);
+        const s = R.start(level);
+        const r = R.rng(n);
+        const before = JSON.stringify(level);
         for (let k = 0; k < 14 && !over(level, s); k++) {
             const i = pick(r, level.vehicles.map((_, j) => j).filter(j => !s.out[j] && !(level.vehicles[j].under >= 0 && R.deckBusy(level, s, level.vehicles[j].under))));
             for (const {to, level: next} of R.valet(level, s, i).spots.slice(0, 1)) {
-                const v = next.vehicles[i], box = v.up >= 0 ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows};
+                const v = next.vehicles[i];
+                const box = v.up >= 0 ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows};
                 assert.deepEqual([v.x, v.y], to);
                 for (const [x, y] of R.corners(v))
                     assert.ok(x > box.x && y > box.y && x < box.x + box.w && y < box.y + box.h, `level ${n}: left its lot or deck`);
@@ -247,9 +272,11 @@ test('a valet takes a vehicle past a slanted neighbor as far as the hover path s
 test('a valet refuses a move that would lock vehicles in a ring', () => {
     let found = 0;
     for (const n of LEVELS.slice(3, 40)) {
-        const l = levelFor(n), t = R.start(l);
+        const l = levelFor(n);
+        const t = R.start(l);
         l.vehicles.forEach((_, i) => {
-            const {spots, trap} = R.valet(l, t, i), all = [1, -1].map(way => R.rollTo(l, t, i, way)).filter(Boolean);
+            const {spots, trap} = R.valet(l, t, i);
+            const all = [1, -1].map(way => R.rollTo(l, t, i, way)).filter(Boolean);
             const bad = all.filter(to => R.ringed(R.place(l, {[i]: to}), t));
             assert.equal(spots.length, all.length - bad.length);
             assert.equal(trap, bad.length > 0);
@@ -273,7 +300,9 @@ test('clearing a deck is a rescue only with one free space left and the only mat
     assert.ok(!rescue([1, 1, 1], [used, null, null]), 'no match');
 
     // From Boone Hotel, hard, level 5: a green bus sticks out from under the deck, so it is in sight, but not what is in its way.
-    const boone = R.makeLevel(5, R.seedOf('Boone Hotel'), 4, 2), BUS = 0, s = R.start(boone);
+    const boone = R.makeLevel(5, R.seedOf('Boone Hotel'), 4, 2);
+    const BUS = 0;
+    const s = R.start(boone);
     assert.equal(boone.vehicles[BUS].under, -1);
     const others = R.freeList(boone, s).filter(i => boone.vehicles[i].up < 0);
     boone.vehicles.forEach((v, i) => {
@@ -374,13 +403,15 @@ test('a deck in use blocks the way under it, but not the way out from under it',
     // In real levels, no one leaves along a line that goes well under a deck.
     let blocked = 0;
     for (const n of LEVELS) {
-        const level = levelFor(n), s = R.start(level);
+        const level = levelFor(n);
+        const s = R.start(level);
         level.vehicles.forEach((v, i) => {
             if (v.up >= 0)
                 return;
             const under = level.decks.some(d => {
                 for (let t = R.HL(v.len), hid = 0; t < 20; t += .05) {
-                    const x = v.x + R.DX[v.a] * t, y = v.y + R.DY[v.a] * t;
+                    const x = v.x + R.DX[v.a] * t;
+                    const y = v.y + R.DY[v.a] * t;
                     hid += x > d.x && x < d.x + d.w && y > d.y && y < d.y + d.h;
                     if (hid > 8)
                         return true;

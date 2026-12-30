@@ -22,10 +22,13 @@ await tab.goto(page);
 
 let failed = false;
 for (const name of levels.length ? levels : ['5', '8', '11', '12', '13', '8v', '11v', '2p', '6p', '8p', '8t', '6h', '9h', '9ht']) {
-    const n = parseInt(name), valet = name.includes('v'), hard = name.includes('h');
+    const n = parseInt(name);
+    const valet = name.includes('v');
+    const hard = name.includes('h');
     await tab.setViewportSize(name.includes('p') ? {width: 390, height: 664} : name.includes('t') ? {width: 393, height: 852} : {width: 1000, height: 800});
     await tab.evaluate(([n, mode]) => {
-        const key = 'loading-zone-1', save = JSON.parse(localStorage.getItem(key));
+        const key = 'loading-zone-1';
+        const save = JSON.parse(localStorage.getItem(key));
         Object.assign(save, {name: 'First game', mode, n, max: n, ended: 0, coins: 9000, fast: true, ach: {}, game: null});
         localStorage.setItem(key, JSON.stringify(save));
     }, [n, hard ? 'hard' : 'easy']);
@@ -44,26 +47,39 @@ process.exit(failed ? 1 : 0);
 
 // Runs in the page. g._p is where ui.js last drew a vehicle: [x, y, degrees, ...].
 async function play([n, valet, hard]) {
-    const R = Rules, C = 40, level = R.makeLevel(n, 0, hard ? 4 : 5, hard ? 2 : 1), moves = hard ? crowd() : R.solve(level, R.start(level)).moves;
+    const R = Rules;
+    const C = 40;
+    const level = R.makeLevel(n, 0, hard ? 4 : 5, hard ? 2 : 1);
+    const moves = hard ? crowd() : R.solve(level, R.start(level)).moves;
     const lot = document.querySelector('#scene rect[fill="var(--lot)"]').getBBox();
     const inLot = ([x, y]) => x > lot.x && x < lot.x + lot.width && y > lot.y && y < lot.y + lot.height;
     const box = g => {
-        const [x, y, a] = g._p, c = Math.cos(a * Math.PI / 180), d = Math.sin(a * Math.PI / 180), h = R.HL(level.vehicles[g.dataset.i].len) * C, w = R.HW * C;
+        const [x, y, a] = g._p;
+        const c = Math.cos(a * Math.PI / 180);
+        const d = Math.sin(a * Math.PI / 180);
+        const h = R.HL(level.vehicles[g.dataset.i].len) * C;
+        const w = R.HW * C;
         return {c, d, p: [[h, w], [h, -w], [-h, -w], [-h, w]].map(([u, v]) => [x + u * c - v * d, y + u * d + v * c])};
     };
     const depth = (A, B) => Math.min(...[[A.c, A.d], [-A.d, A.c], [B.c, B.d], [-B.d, B.c]].map(([c, d]) => {      // how deep two boxes overlap
-        const a = A.p.map(([x, y]) => x * c + y * d), b = B.p.map(([x, y]) => x * c + y * d);
+        const a = A.p.map(([x, y]) => x * c + y * d);
+        const b = B.p.map(([x, y]) => x * c + y * d);
         return Math.min(Math.max(...a), Math.max(...b)) - Math.max(Math.min(...a), Math.min(...b));
     }));
     // Of many random games that win, the one that parks the most vehicles in paid spaces.
     function crowd() {
         const r = R.rng(n);
-        let best = [], most = -1;
+        let best = [];
+        let most = -1;
         for (let k = 0; k < 4000; k++) {
-            const s = R.start(level), path = [];
+            const s = R.start(level);
+            const path = [];
             let used = 0;
             while (!R.won(level, s) && s.bays.includes(null)) {
-                const f = R.freeList(level, s), m = f.filter(i => s.colors[i] === level.queue[s.q]), a = m.length && r() < .7 ? m : f, i = a[Math.floor(r() * a.length)];
+                const f = R.freeList(level, s);
+                const m = f.filter(i => s.colors[i] === level.queue[s.q]);
+                const a = m.length && r() < .7 ? m : f;
+                const i = a[Math.floor(r() * a.length)];
                 used += R.paidSpace(level, s) >= 0;
                 R.send(level, s, i);
                 path.push(i);
@@ -76,7 +92,8 @@ async function play([n, valet, hard]) {
         return best;
     }
 
-    const out = {vehicles: moves.length, frames: 0, slides: 0, paid: 0, overlaps: 0, worst: 0, where: '', finished: false}, t0 = performance.now();
+    const out = {vehicles: moves.length, frames: 0, slides: 0, paid: 0, overlaps: 0, worst: 0, where: '', finished: false};
+    const t0 = performance.now();
     let running = true;
     const check = () => {
         if (!running)
@@ -85,7 +102,8 @@ async function play([n, valet, hard]) {
         const sent = [...document.querySelectorAll('.veh.parked')];
         let bad = false;   // "parked" also covers on the way
         sent.forEach((g, i) => sent.slice(i + 1).forEach(h => {
-            const lotToo = inLot(g._p) || inLot(h._p), layer = e => level.vehicles[e.dataset.i].up >= 0;
+            const lotToo = inLot(g._p) || inLot(h._p);
+            const layer = e => level.vehicles[e.dataset.i].up >= 0;
             if (lotToo && layer(g) !== layer(h))
                 return;   // decks pass over the lot
             const d = depth(box(g), box(h));
@@ -98,7 +116,8 @@ async function play([n, valet, hard]) {
             }
         }));
         // With a valet, also check the ones on the move against those still parked in the lot.
-        const parked = valet ? [...document.querySelectorAll('.veh:not(.parked)')] : [], up = e => level.vehicles[e.dataset.i].up >= 0;
+        const parked = valet ? [...document.querySelectorAll('.veh:not(.parked)')] : [];
+        const up = e => level.vehicles[e.dataset.i].up >= 0;
         for (const g of sent.filter(g => inLot(g._p)))
             for (const h of parked)
                 if (up(g) === up(h) && depth(box(g), box(h)) > 16) {
@@ -128,13 +147,15 @@ async function play([n, valet, hard]) {
             await send(i);
     // Now and then move something that leaves the level winnable, while earlier vehicles are still driving.
     for (let k = 0; valet && k < 200; k++) {
-        const {s, at} = JSON.parse(localStorage.getItem('loading-zone-1')).game, now = R.place(level, at);
+        const {s, at} = JSON.parse(localStorage.getItem('loading-zone-1')).game;
+        const now = R.place(level, at);
         if (R.won(now, s))
             break;
         let next = now;
         if (k % 4 === 2)
             for (const i of level.vehicles.keys()) {
-                const v = level.vehicles[i], hid = v.under >= 0 && R.deckBusy(level, s, v.under);
+                const v = level.vehicles[i];
+                const hid = v.under >= 0 && R.deckBusy(level, s, v.under);
                 const spot = !s.out[i] && !hid && !at[i] && R.valet(now, s, i).spots.find(p => R.solve(p.level, s, 2000).moves);
                 if (!spot)
                     continue;

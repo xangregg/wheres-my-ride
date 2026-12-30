@@ -16,11 +16,14 @@
     const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568];   // Hz, five notes to the octave, so any mix of them sounds fine
     const QUIET = .0001;               // Web Audio can't fade all the way to 0
 
-    let ac, out, hiss;                 // the audio context, what everything plays into, and two seconds of noise
+    let ac;                            // the audio context
+    let out;                           // what everything plays into
+    let hiss;                          // two seconds of noise
 
     function attach(ctx) {
         ac = ctx;
-        const all = ac.createGain(), limit = ac.createDynamicsCompressor();
+        const all = ac.createGain();
+        const limit = ac.createDynamicsCompressor();
         limit.threshold.value = -10;               // dB. Leave single sounds alone; hold back many at once
         limit.knee.value = 6;
         limit.ratio.value = 8;
@@ -56,7 +59,8 @@
     }
 
     function noise(to, type, hz, t, secs, end = hz, q = .8) {
-        const n = ac.createBufferSource(), f = ac.createBiquadFilter();
+        const n = ac.createBufferSource();
+        const f = ac.createBiquadFilter();
         n.buffer = hiss;
         n.loop = true;
         f.type = type;
@@ -84,7 +88,10 @@
         if (air)
             noise(fade(t, air, .1 * amount), 'highpass', 2500, t, air, 4500);
         t += air * .6;
-        const g = ac.createGain(), f = ac.createBiquadFilter(), up = t + secs * .35, end = t + secs;
+        const g = ac.createGain();
+        const f = ac.createBiquadFilter();
+        const up = t + secs * .35;
+        const end = t + secs;
         g.gain.setValueAtTime(QUIET, t);
         g.gain.exponentialRampToValueAtTime(loud * amount, t + .05);
         g.gain.setValueAtTime(loud * amount, up);
@@ -105,7 +112,8 @@
             glide(o.frequency, hz.map(h => h * tune));
         }
         if (rough) {
-            const depth = ac.createGain(), o = tone(depth, 'sine', hz[0] / 3, t, secs);
+            const depth = ac.createGain();
+            const o = tone(depth, 'sine', hz[0] / 3, t, secs);
             depth.gain.value = rough / 2;
             depth.connect(beat.gain);
             glide(o.frequency, hz.map(h => h / 3));
@@ -128,7 +136,8 @@
         },
         lift: t => {                                                 // rotor blades, passing over
             for (let k = 0; k < 15; k++) {
-                const near = Math.sin(Math.PI * (k + 1) / 16), at = t + k * .075;
+                const near = Math.sin(Math.PI * (k + 1) / 16);
+                const at = t + k * .075;
                 noise(fade(at, .07, 0.1 + .8 * near, .012), 'bandpass', 420, at, .07, 260, 1.2);
             }
             tone(fade(t, 1.15, .05, .3), 'sawtooth', 88, t, 1.15, 104);

@@ -3,7 +3,8 @@
 'use strict';   // also needed by Safari 17.0, which otherwise loses track of the variables in this block
 {
     const Z = Math.SQRT1_2;                            // direction a = 0..7, clockwise from right in 45 degree steps
-    const DX = [1, Z, 0, -Z, -1, -Z, 0, Z], DY = [0, Z, 1, Z, 0, -Z, -1, -Z];
+    const DX = [1, Z, 0, -Z, -1, -Z, 0, Z];
+    const DY = [0, Z, 1, Z, 0, -Z, -1, -Z];
     const HW = .39;                                    // half the width of a vehicle, in cells
     const GRAZE = .08;                                 // overlaps thinner than this do not block
     const CLIP = .3;                                   // cells; a way out may cut the corner of a deck by this much
@@ -12,7 +13,8 @@
     const SLIDE_ROOM = .15;                            // cells left in front of whatever stops it, like neighbors in a fresh lot
     const SLIDE_GAP = .05;                             // cells left beside a neighbor at the end of a valet move. Fresh lots leave more
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
-    const LENS = [2, 2.5, 3], SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
+    const LENS = [2, 2.5, 3];
+    const SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
     const GEN = 7;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
@@ -40,7 +42,8 @@
 // Decks are raised platforms {x, y, w, h}. v.up is the deck a vehicle stands on (or -1);
 // v.under is the deck that hides it completely (or -1).
     function corners(v, hl = HL(v.len), hw = HW) {
-        const c = DX[v.a], s = DY[v.a];
+        const c = DX[v.a];
+        const s = DY[v.a];
         return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([p, q]) => [v.x + p * c - q * s, v.y + p * s + q * c]);
     }
 
@@ -64,8 +67,9 @@
 // Free distance from v's nose to w when v drives in direction a, or Infinity when w is not in the way.
 // Overlaps thinner than graze are ignored.
     function gapTo(v, w, a = v.a, graze = 0) {
-        const c = DX[a], s = DY[a],
-            P = corners(w).map(([x, y]) => [(x - v.x) * c + (y - v.y) * s, (y - v.y) * c - (x - v.x) * s]);
+        const c = DX[a];
+        const s = DY[a];
+        const P = corners(w).map(([x, y]) => [(x - v.x) * c + (y - v.y) * s, (y - v.y) * c - (x - v.x) * s]);
         let near = Infinity;
         const hw = HW + .02 - (graze && graze + .02);
         const see = u => {
@@ -85,7 +89,8 @@
 
 // Distance from the nose until the whole vehicle is past the edge of the lot.
     function toEdge(v, cols, rows) {
-        const c = DX[v.a], s = DY[v.a];
+        const c = DX[v.a];
+        const s = DY[v.a];
         return Math.min(c > .1 ? (cols - v.x) / c : c < -.1 ? -v.x / c : 99, s > .1 ? (rows - v.y) / s : s < -.1 ? -v.y / s : 99) - HL(v.len);
     }
 
@@ -93,7 +98,9 @@
 
 // A vehicle on a deck may only drive off where the deck meets the edge of the lot.
     function dropsOff(v, a, d, cols, rows) {
-        const c = DX[a], s = DY[a], lot = {x: 0, y: 0, w: cols, h: rows};
+        const c = DX[a];
+        const s = DY[a];
+        const lot = {x: 0, y: 0, w: cols, h: rows};
         for (const q of [-HW, HW])
             for (let t = 0; ; t += .1) {
                 const x = v.x - q * s + t * c;
@@ -110,11 +117,16 @@
 // No one can see what is under there, so the player has to take it as blocked, and the rules agree. Driving out from
 // under a deck is fine.
     function deckGap(v, d, a = v.a) {
-        const c = DX[a], s = DY[a], nose = HL(v.len);
+        const c = DX[a];
+        const s = DY[a];
+        const nose = HL(v.len);
         let near = Infinity;
         for (let k = -4; k <= 4; k++) {               // lines along the way out, from one side of the vehicle to the other
-            const q = k / 4 * (HW - GRAZE), x = v.x - q * s, y = v.y + q * c;
-            let from = nose, to = Infinity;
+            const q = k / 4 * (HW - GRAZE);
+            const x = v.x - q * s;
+            const y = v.y + q * c;
+            let from = nose;
+            let to = Infinity;
             for (const [p, dir, lo, hi] of [[x, c, d.x, d.x + d.w], [y, s, d.y, d.y + d.h]]) {
                 if (dir) {
                     from = Math.max(from, Math.min((lo - p) / dir, (hi - p) / dir));
@@ -133,7 +145,8 @@
     function link(level, graze = 0) {
         const V = level.vehicles;
         level.blockers = V.map(v => {
-            const a = [], roofs = v.up < 0 ? level.decks.map(d => deckGap(v, d)) : [];
+            const a = [];
+            const roofs = v.up < 0 ? level.decks.map(d => deckGap(v, d)) : [];
             V.forEach((w, j) => {
                 if (w === v)
                     return;
@@ -210,8 +223,8 @@
 // vehicles that can go and match the front of the line were shut in by the deck. They may have been in sight, wholly or partly: what
 // else was in their way was not.
     function isRescue(level, s, d) {
-        const room = s.bays.slice(0, level.bays).filter(b => !b).length,
-            match = freeList(level, s).filter(i => s.colors[i] === level.queue[s.q]);
+        const room = s.bays.slice(0, level.bays).filter(b => !b).length;
+        const match = freeList(level, s).filter(i => s.colors[i] === level.queue[s.q]);
         return room === 1 && match.length > 0 && match.every(i => level.blockers[i].some(j => level.vehicles[j].up === d));
     }
 
@@ -230,8 +243,8 @@
 // s.dig to null when colors change.
     function digging(level, s) {
         if (s.dig?.q !== s.q) {
-            const match = level.vehicles.map((_, i) => i).filter(i => !s.out[i] && s.colors[i] === level.queue[s.q]),
-                stuck = match.every(i => blocker(level, s, i) >= 0);
+            const match = level.vehicles.map((_, i) => i).filter(i => !s.out[i] && s.colors[i] === level.queue[s.q]);
+            const stuck = match.every(i => blocker(level, s, i) >= 0);
             s.dig = {q: s.q, way: stuck ? Object.fromEntries(match.map(i => [i, inWay(level, s, i)])) : {}, moved: []};
         }
         return s.dig;
@@ -280,11 +293,15 @@
 
 // How much of a vehicle on the ground is under decks that are still in use, as a count of points.
     function shade(level, s, v) {
-        const ds = level.decks.filter((_, k) => deckBusy(level, s, k)), c = DX[v.a], d = DY[v.a];
+        const ds = level.decks.filter((_, k) => deckBusy(level, s, k));
+        const c = DX[v.a];
+        const d = DY[v.a];
         let n = 0;
         for (let p = -10; p <= 10; p++)
             for (const q of [-HW, 0, HW]) {
-                const u = p / 10 * HL(v.len), x = v.x + u * c - q * d, y = v.y + u * d + q * c;
+                const u = p / 10 * HL(v.len);
+                const x = v.x + u * c - q * d;
+                const y = v.y + u * d + q * c;
                 if (ds.some(k => inside(k, x, y, -.02)))
                     n++;
             }
@@ -295,14 +312,18 @@
 // It passes whatever it would pass driving out, so that it can go as far as the hover path shows, and stops beside a neighbor
 // as long as they don't touch. It stays in the lot, or on its deck, and one on the ground goes no farther under a deck than it is already.
     function rollTo(level, s, i, way) {
-        const v = level.vehicles[i], a = way > 0 ? v.a : (v.a + 4) % 8, up = v.up >= 0,
-            box = up ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows}, dark = up ? 0 : shade(level, s, v);
-        const near = level.vehicles.filter((w, j) => j !== i && !s.out[j] && (w.up >= 0) === up),
-            room = Math.min(99, ...near.map(w => gapTo(v, w, a, GRAZE))) - SLIDE_ROOM,
-            touches = (p, q) => overlap(p, q, p.len / 2 - HL(p.len) - SLIDE_GAP / 2, HW + SLIDE_GAP / 2);
+        const v = level.vehicles[i];
+        const a = way > 0 ? v.a : (v.a + 4) % 8;
+        const up = v.up >= 0;
+        const box = up ? level.decks[v.up] : {x: 0, y: 0, w: level.cols, h: level.rows};
+        const dark = up ? 0 : shade(level, s, v);
+        const near = level.vehicles.filter((w, j) => j !== i && !s.out[j] && (w.up >= 0) === up);
+        const room = Math.min(99, ...near.map(w => gapTo(v, w, a, GRAZE))) - SLIDE_ROOM;
+        const touches = (p, q) => overlap(p, q, p.len / 2 - HL(p.len) - SLIDE_GAP / 2, HW + SLIDE_GAP / 2);
         let to = null;
         for (let k = 1; k * SLIDE_STEP <= room; k++) {
-            const t = k * SLIDE_STEP, w = {...v, x: v.x + DX[a] * t, y: v.y + DY[a] * t};
+            const t = k * SLIDE_STEP;
+            const w = {...v, x: v.x + DX[a] * t, y: v.y + DY[a] * t};
             if (!corners(w, v.len / 2 - .02, .48).every(([x, y]) => inside(box, x, y, .06)) || !up && shade(level, s, w) > dark)
                 break;
             if (t >= SLIDE_MIN && !near.some(o => touches(w, o)))   // it may graze a neighbor on the way, but not stop there
@@ -333,7 +354,8 @@
 // now, had it stayed. If it has left the lot since, it wasn't. Call this just before vehicle i drives out (no way), or before a valet
 // takes it one way (1 or -1). level must not be turned, because phones can turn a level between two moves.
     function madeRoom(level, s, i, way) {
-        const {moves, used} = s.room || {moves: [], used: 0}, v = level.vehicles[i];
+        const {moves, used} = s.room || {moves: [], used: 0};
+        const v = level.vehicles[i];
         const roll = l => {
             const to = rollTo(l, s, i, way);
             return to ? Math.hypot(to[0] - v.x, to[1] - v.y) : 0;
@@ -344,7 +366,8 @@
             const before = place(level, {[m.i]: m.from});
             return way ? roll(before) < roll(level) - SLIDE_STEP / 2 : before.blockers[i].includes(m.i);
         };
-        const hits = moves.filter(inTheWay), rest = moves.filter(m => !hits.includes(m));
+        const hits = moves.filter(inTheWay);
+        const rest = moves.filter(m => !hits.includes(m));
         s.room = {
             moves: way ? [...rest, {i, from: [v.x, v.y]}] : rest,
             used: used + new Set(hits.map(m => `${m.i} ${m.from}`)).size      // rolling back and forth between two places counts once
@@ -371,7 +394,8 @@
 // People in the waiting area board first when their ride comes, then the line moves up as far as it can.
     function board(level, s, log) {
         for (; ;) {
-            let k = s.aside ? rideFor(level, s, s.aside.c) : -1, q;
+            let k = s.aside ? rideFor(level, s, s.aside.c) : -1;
+            let q;
             const aside = k >= 0;
             if (aside) {
                 q = s.aside.from++;
@@ -443,7 +467,8 @@
 // Depth-first search. Returns {moves} , {moves:null} when proved lost, or {unknown:true} at the limit.
     function solve(level, s0, limit = 20000) {
         const seen = new Set();
-        let nodes = 0, over = false;
+        let nodes = 0;
+        let over = false;
         const go = s => {
             if (won(level, s))
                 return [];
@@ -526,7 +551,9 @@
 
 // Fill a box with vehicles. Of several places that fit, take the one that sits snugly against its neighbors.
     function pack(r, box, fill, diag, ok, lens) {
-        const vs = [], ou = r(), ov = r();
+        const vs = [];
+        const ou = r();
+        const ov = r();
         let area = 0;
         const probe = (x, y) => !inside(box, x, y, 0) || vs.some(w => {
             const p = x - w.x;
@@ -541,12 +568,15 @@
                 const len = pick(r, lens || (area < box.w * box.h * .25 ? [3, 3, 2.5, 2] : [2, 2, 2.5, 2.5, 3]));
                 const v = {len, a: tilt ? pick(r, [1, 3]) : r() < .55 ? 0 : 2};
                 if (tilt) {   // a grid turned by 45 degrees, so tilted ones sit flush together
-                    const u = (Math.floor(r() * 120) - 60 + ou) / 4, w = Math.floor(r() * 32) - 16 + ov;
+                    const u = (Math.floor(r() * 120) - 60 + ou) / 4;
+                    const w = Math.floor(r() * 32) - 16 + ov;
                     v.x = box.x + box.w / 2 + u * DX[v.a] - w * DY[v.a];
                     v.y = box.y + box.h / 2 + u * DY[v.a] + w * DX[v.a];
                 }
                 else {
-                    const h = v.a === 0, a = h ? len : 1, b = h ? 1 : len;
+                    const h = v.a === 0;
+                    const a = h ? len : 1;
+                    const b = h ? 1 : len;
                     if (a > box.w || b > box.h)
                         continue;
                     const slot = (room, half) => half ? Math.floor(r() * (room * 2 + 1)) / 2 : Math.floor(r() * (room + 1));   // half-cell steps lengthwise
@@ -576,7 +606,9 @@
     }
 
     function layout(r, o) {
-        const {cols, rows} = o, decks = [], sides = shuffled(r, [0, 1]);
+        const {cols, rows} = o;
+        const decks = [];
+        const sides = shuffled(r, [0, 1]);
         for (let k = 0; k < o.decks; k++) {              // decks sit in corners or run down one side
             const h = o.big || (r() < .35 && o.decks < 2) ? rows : Math.min(rows, 3 + Math.floor(r() * 2));
             const w = o.big || (h === rows ? 4 : 4 + Math.floor(r() * 2));
@@ -591,7 +623,8 @@
                 if (!inside(d, v.x + t * DX[v.a], v.y + t * DY[v.a], 0))
                     out++;
             }
-            const hid = corners(v).every(([x, y]) => inside(d, x, y, .06)), share = out / 21 * v.len;
+            const hid = corners(v).every(([x, y]) => inside(d, x, y, .06));
+            const share = out / 21 * v.len;
             v.under = hid ? decks.indexOf(d) : v.under >= 0 ? v.under : -1;
             return hid || out === 21 || share > .9;
         }), o.lens);
@@ -608,7 +641,8 @@
             a, len: toEdge({...v, a}, cols, rows),
             by: vs.map((w, j) => j).filter(j => vs[j] !== v && (v.up < 0 && vs[j].up >= 0 && (vs[j].up === v.under || deckGap(v, decks[vs[j].up], a) < Infinity) || (v.up >= 0) === (vs[j].up >= 0) && gapTo(v, vs[j], a) < Infinity))
         })));
-        const here = new Set(vs.keys()), kept = [];
+        const here = new Set(vs.keys());
+        const kept = [];
         while (here.size) {
             const options = [];
             for (const i of here)
@@ -627,7 +661,8 @@
                 continue;
             }
             const a = pick(r, options);
-            const b = pick(r, options), [i, w] = a[1].len > b[1].len ? a : b;      // favor long lanes
+            const b = pick(r, options);
+            const [i, w] = a[1].len > b[1].len ? a : b;      // favor long lanes
             here.delete(i);
             kept.push({...vs[i], a: w.a});
         }
@@ -692,7 +727,8 @@
     }
 
     function makeLevel(n, seed = 0, bays = 4, paid = 0) {
-        const r = rng((n * 7919 + 17) ^ seed), o = settings(n);
+        const r = rng((n * 7919 + 17) ^ seed);
+        const o = settings(n);
         let best = null;
         let gap = 9;
         for (let k = 0, good = 0; k < 200 && good < 16; k++) {
@@ -734,7 +770,9 @@
                 }
             else
                 for (let j = k < 45 ? 6 : k < 65 ? 3 : 1; j > 0; j--) {  // then fewer and fewer swaps
-                    const g = pick(r, groups), a = pick(r, g), b = pick(r, g);
+                    const g = pick(r, groups);
+                    const a = pick(r, g);
+                    const b = pick(r, g);
                     [t.colors[a], t.colors[b]] = [t.colors[b], t.colors[a]];
                 }
             if (t.colors.every((c, i) => c === s.colors[i]))
