@@ -17,6 +17,7 @@
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
     const PRICE = {hold: 50, swap: 50, lift: 50, valet: 20, peek: 20, shuffle: 90};
     const RISING = ['hold', 'swap', 'lift'];
+    const ROLL = 450;                  // ms for a price to turn to its new value
     const RISE = 10;                   // coins; each use of one of those adds this to its own price, until the next level
     const POWERS = Object.keys(PRICE);
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
@@ -1321,7 +1322,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('end').disabled = !!save.ended;
         const poor = k => save.coins < price(k);
         for (const k in PRICE)
-            $(k).querySelector('.price span').textContent = price(k);
+            dial($(k), price(k));
         for (const k in UNLOCK)
             $(k).hidden = !unlocked(k);
         $('shuffle').disabled = poor('shuffle');
@@ -1344,6 +1345,27 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         mirror();
     }
 
+// Show a price on a button. A new one turns into place like a dial: down when it goes up, and up when it goes down. The text is
+// the new price from the start, and the old one is only drawn (by the style sheet), so that nothing reads both.
+    function dial(button, n) {
+        const d = button.querySelector('.dial span'), old = d.textContent;
+        if (old === String(n))
+            return;
+        d.getAnimations().forEach(a => a.cancel());
+        d.textContent = n;
+        delete d.dataset.old;
+        if (!old || calm.matches)
+            return;
+        const way = n > old ? -100 : 100;            // %; where the new price starts, with the old one in view
+        d.dataset.old = old;
+        d.style.setProperty('--from', `${-way}%`);
+        const a = d.animate([{transform: `translateY(${way}%)`}, {transform: 'none'}], {duration: ROLL, easing: 'ease-in-out'});
+        a.onfinish = () => {
+            if (!d.getAnimations().length)           // this comes a moment late, when the price may be turning again
+                delete d.dataset.old;
+        };
+    }
+
 // The small buttons for phones stand in for the full ones, which are hidden there: just the picture and the price.
     const QUICK = ['hold', 'swap', 'lift', 'valet', 'peek', 'shuffle'];
     const AT_ONCE = ['hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
@@ -1353,7 +1375,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             b.hidden = full.hidden;
             b.setAttribute('aria-disabled', full.disabled);      // it can still be tapped, to say what it is
             b.setAttribute('aria-pressed', armed === k || full.getAttribute('aria-pressed') === 'true');
-            b.querySelector('span').textContent = k === 'peek' && paid ? 0 : price(k);
+            dial(b, k === 'peek' && paid ? 0 : price(k));
         }
     }
 
@@ -2013,9 +2035,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             board();
     }
 
+    const DIAL = '<span class="dial"><span></span></span>';
     for (const k in PRICE)
-        $(k).querySelector('.price').append(document.createElement('span'));
-    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i><span></span></b></button>`).join('')
+        $(k).querySelector('.price').insertAdjacentHTML('beforeend', DIAL);
+    $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i>${DIAL}</b></button>`).join('')
         + '<button type="button" id="menu" aria-label="More" aria-expanded="false" aria-controls="more-menu"><svg viewBox="0 0 34 34"><path d="M7 17h.01M17 17h.01M27 17h.01" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></button>';
     $('quick').onclick = e => {
         const b = e.target.closest('[data-for]');

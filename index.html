@@ -53,6 +53,7 @@ aside button{display:grid;grid-template-columns:34px 1fr auto;gap:0 8px;align-it
 aside button b{font-weight:900}aside button[hidden],.price[hidden]{display:none}aside button small{grid-column:2/-1;font-size:13px;line-height:1.25;color:var(--soft)}
 aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#swap[aria-pressed=true],#valet[aria-pressed=true],#peek[aria-pressed=true]{outline:4px solid #ffc62e}
 .price{display:flex;flex:none;gap:5px;align-items:center;font-weight:900}.price .coin{width:14px;height:14px;border-width:2px}
+.dial{clip-path:inset(0 -1ch)}.dial span{display:block;position:relative}.dial [data-old]::after{content:attr(data-old);position:absolute;right:0;top:var(--from)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row button{display:block;min-height:44px;text-align:center;font-weight:700;padding:8px}
 #achs,#restart,#end{grid-column:1/-1}#ach{list-style:none;margin:0;padding:0;text-align:left;line-height:1.3;columns:2;column-gap:28px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px;break-inside:avoid;padding:5px 0}@media(max-width:560px){#ach{columns:1}}

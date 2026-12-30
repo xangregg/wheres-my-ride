@@ -166,6 +166,50 @@ const checks = {
         return tab;
     },
 
+    async 'a changed price turns like a dial, down for a rise and up for a drop'() {
+        const roll = (tab, button) => tab.evaluate(async button => {      // halfway through the turn, then after it
+            const d = document.querySelector(`${button} .dial span`), a = d.getAnimations()[0], box = d.parentNode.getBoundingClientRect();
+            if (!a)
+                return {now: d.textContent};
+            const old = d.dataset.old;
+            a.pause();
+            a.currentTime = 1;
+            const start = Math.round((d.getBoundingClientRect().top - box.top) / box.height);
+            a.play();
+            await a.finished;
+            await new Promise(r => setTimeout(r));
+            return {old, now: d.textContent, start, left: d.dataset.old ?? null};
+        }, button);
+        let tab;
+        for (const [device, button] of [[DESKTOP, '#hold'], [PHONE, '#quick [data-for=hold]']]) {
+            await tab?.context().close();
+            tab = await open({n: 11}, {device});
+            assert.deepEqual(await roll(tab, button), {now: '50'}, 'still when the page opens');
+            await click(tab, '#hold');
+            assert.deepEqual(await roll(tab, button), {old: '50', now: '60', start: -1, left: null});
+            await click(tab, '#restart');
+            await click(tab, '#cy');
+            assert.deepEqual(await roll(tab, button), {old: '60', now: '50', start: 1, left: null});
+            // A turn that starts as the last one ends keeps its own old price.
+            const old = await tab.evaluate(async button => {
+                const d = document.querySelector(`${button} .dial span`), press = q => document.querySelector(q).click();
+                press('#hold');
+                d.getAnimations()[0].finish();
+                press('#restart');
+                press('#cy');
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                return d.dataset.old;
+            }, button);
+            assert.equal(old, '60');
+            assert.deepEqual(tab.errors, []);
+        }
+        const calm = await open({n: 11}, {device: {...DESKTOP, reducedMotion: 'reduce'}});
+        await click(calm, '#hold');
+        assert.deepEqual(await roll(calm, '#hold'), {now: '60'});
+        await calm.context().close();
+        return tab;
+    },
+
     async 'Full service pays once every power-up has been used, over several levels, and the level is won'() {
         const others = {hold: 1, swap: 1, shuffle: 1, lift: 1};
         const tab = await open({n: 11, used: others});
