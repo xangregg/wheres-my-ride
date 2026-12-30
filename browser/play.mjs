@@ -636,6 +636,20 @@ const checks = {
         return open({n: 7});
     },
 
+    async 'a repainted vehicle looks just like one drawn in its new color'() {
+        const tab = await open({n: 11, coins: 500});
+        const looks = () => tab.evaluate(() => [...document.querySelectorAll('.veh')].map(g => [g.dataset.i, g.getAttribute('aria-label'), ...['.paint', '.roof', '.arrow'].flatMap(q => [...g.querySelectorAll(q)].map(e => ['fill', 'fill-opacity', 'stroke'].map(a => e.getAttribute(a)).join()))].join(' ')).sort());
+        const before = await looks();
+        await use(tab, 'shuffle');
+        await tab.waitForTimeout(REPAINT);
+        const painted = await looks();
+        assert.notDeepEqual(painted, before);
+        await reload(tab);
+        assert.deepEqual(painted, await looks());
+        assert.deepEqual(tab.errors, []);
+        return tab;
+    },
+
     async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
         const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1}, NAME = /Leap of faith/;
         const start = () => open({n: 4, name: 'Cogswell Theater', coins: 100, ach});
