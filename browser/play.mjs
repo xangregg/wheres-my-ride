@@ -886,6 +886,26 @@ const checks = {
         return tab;
     },
 
+    async 'the high scores list has room for five, whatever the filter shows'() {
+        const count = {easy: 7, medium: 2, hard: 0}, scores = Object.entries(count).flatMap(([mode, n]) => Array.from({length: n}, (_, i) => ({date: i + 1, name: 'Lake Hotel', mode, level: 9, restarts: 0, ppl: 90, coins: 5})));
+        for (const device of [{viewport: {width: 1200, height: 900}}, DESKTOP, PHONE]) {
+            const tab = await open({n: 6, ended: 99}, {scores, device}), sizes = [];
+            for (const mode of ['all', 'easy', 'medium', 'hard']) {
+                await tab.selectOption('#only', mode);
+                sizes.push(await tab.evaluate(() => {
+                    const list = document.querySelector('.scores'), row = list.querySelector('tbody tr')?.offsetHeight, head = list.querySelector('thead')?.offsetHeight;
+                    return {box: document.querySelector('#box').offsetHeight, scrolls: list.scrollHeight > list.clientHeight, five: row ? (list.clientHeight - head) / row : null};
+                }));
+            }
+            assert.equal(new Set(sizes.map(s => s.box)).size, 1, JSON.stringify(sizes));
+            assert.ok(sizes[1].scrolls && !sizes[2].scrolls && !sizes[3].scrolls);
+            if (device.viewport.height === 900)
+                assert.equal(sizes[1].five, 5);
+            await tab.context().close();
+        }
+        return open({n: 6});
+    },
+
     async 'the high scores filter leaves the next game alone, and the heading row fits on a phone'() {
         const scores = ['easy', 'medium', 'hard'].map((mode, i) => ({date: i + 1, name: `Venue ${i}`, mode, level: 9 - i, restarts: 0, ppl: 90, coins: 5}));
         const end = async (width, saves) => {
