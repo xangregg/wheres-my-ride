@@ -599,6 +599,43 @@ const checks = {
         return tab;
     },
 
+    async 'Room to maneuver counts valet moves that let another vehicle out, also on a turned lot'() {
+        for (const device of [DESKTOP, {...PHONE, viewport: {width: 390, height: 780}}]) {
+            const tab = await open({n: 7, ach: {pair: 1, triple: 1, convoy: 1, early: 1, hole: 1, first: 1, last: 1, leap: 1}}, {device});
+            const plan = await tab.evaluate(() => {              // a vehicle whose only blocker can roll away, right at the start
+                const level = Rules.makeLevel(7, 0, 5), s = Rules.start(level), V = level.vehicles;
+                for (let j = 0; j < V.length; j++)
+                    if (V[j].under < 0 && level.blockers[j].length === 1) {
+                        const i = level.blockers[j][0], spot = V[i].under < 0 && Rules.valet(level, s, i).spots.find(p => Rules.blocker(p.level, s, j) < 0);
+                        if (spot)
+                            return {i, j, way: spot.way, turned: document.querySelector(`.veh[data-i="${i}"]`)._p[2] !== V[i].a * 45};
+                    }
+            });
+            assert.ok(plan, 'this level has such a pair');
+            assert.equal(plan.turned, device !== DESKTOP);
+            await tab.evaluate(KEY => {                          // as if 2 moves had been useful already
+                const save = JSON.parse(localStorage.getItem(KEY));
+                save.game.s.room = {moves: [], used: 2};
+                localStorage.setItem(KEY, JSON.stringify(save));
+            }, KEY);
+            await reload(tab);
+            await click(tab, '#valet');
+            await click(tab, `.veh[data-i="${plan.i}"]`);
+            await click(tab, `.spot[data-way="${plan.way}"]`);
+            assert.equal(await coins(tab), 480);
+            assert.equal((await saved(tab)).game.s.feats.room, undefined, 'of no use yet');
+            await tab.waitForTimeout(REPAINT);
+            await reload(tab);
+            await click(tab, `.veh[data-i="${plan.j}"]`);
+            const {s} = (await saved(tab)).game;
+            assert.deepEqual([s.out[plan.j], s.room.used, s.feats.room], [1, 3, 1]);
+            assert.match(await said(tab), /Room to maneuver! Now win/);
+            assert.deepEqual(tab.errors, []);
+            await tab.context().close();
+        }
+        return open({n: 7});
+    },
+
     async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
         const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1}, NAME = /Leap of faith/;
         const start = () => open({n: 4, name: 'Cogswell Theater', coins: 100, ach});
@@ -664,7 +701,7 @@ const checks = {
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 16/);
+            assert.match(await tab.textContent('#achn'), /^0 of 17/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
@@ -865,7 +902,7 @@ const checks = {
         await rush(jam, 'jam');
         await jam.waitForSelector('#sr', {timeout: END_WAIT});
         await jam.click('#achs');
-        assert.equal(await jam.locator('#ach li').count(), 16);
+        assert.equal(await jam.locator('#ach li').count(), 17);
         await jam.click('#ak');
         assert.ok(await jam.isVisible('#sr'));
         assert.deepEqual(jam.errors, []);
@@ -1040,7 +1077,7 @@ const checks = {
         const sum = (1000 + ppl).toLocaleString('en-US');
         assert.deepEqual(await table(tab), ['Games 0 2 0', 'Average level – 6.5 –', 'Best level – 11 –', `Riders – ${sum} –`, 'Restarts – 5 –']);
         const shown = await tallies(tab);
-        assert.equal(Object.keys(shown).length, 6 + 1 + 16);
+        assert.equal(Object.keys(shown).length, 6 + 1 + 17);
         assert.deepEqual([shown.Valet, shown.Airlift, shown['Head dispatcher']], ['2', '0', '0']);
 
         await tab.click('#sk');                                 // the form is as it was

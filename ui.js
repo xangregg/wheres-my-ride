@@ -42,6 +42,7 @@
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
     const BANK = 400;                  // coins, for Rainy day fund
     const HOLE = 2;                    // vehicles to clear out of the way of one that is needed, for Make a hole
+    const ROOM = 3;                    // valet moves in one level that made room for another vehicle, for Room to maneuver
     const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
@@ -56,6 +57,7 @@
         ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
         ['hole', 'Make a hole', `With no match free, clear ${HOLE} vehicles to reach one`, 40],
+        ['room', 'Room to maneuver', `Make ${ROOM} valet moves in a level that open the way for others`, 50],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
         ['last', 'Delayed gratification', 'Before clearing a deck, send every other vehicle that can leave', 40],
         ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
@@ -195,8 +197,10 @@
         arrange();
     }
 
+    const unturned = () => Object.keys(at).length ? R.place(flat, at) : flat;
+
     function arrange() {
-        const now = Object.keys(at).length ? R.place(flat, at) : flat;
+        const now = unturned();
         level = turned ? R.turn(now) : now;
     }
 
@@ -1010,6 +1014,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             waited = R.decksOnly(level, s), dug = R.dugOut(level, s, i);      // for every move, even an airlift: it also notes what is in the way
         if (!lift && R.isEarly(level, s, i))
             s.early = (s.early || 0) + 1;
+        const roomy = !lift && R.madeRoom(unturned(), s, i) >= ROOM;     // an airlift needs no room
         const bay = R.send(level, s, i, log, lift);
         for (const l of log)
             if (l.aside)
@@ -1022,6 +1027,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         convoy(log);
         if (!lift && dug >= HOLE)
             feat('hole');
+        if (roomy)
+            feat('room');
         if (waited || R.decksOnly(level, s))            // before the move counts too: a valet move can leave only the decks
             feat('last');
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
@@ -1120,10 +1127,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const v = level.vehicles[i], from = home(v);
         pay('valet');
         R.noteValet(level, s, i);
+        const roomy = R.madeRoom(unturned(), s, i, way) >= ROOM;
         at[i] = turned ? R.turnBack(level, spot.to) : spot.to;
         arrange();
         setPick('');
         render();
+        if (roomy)
+            feat('room');
         store();
         const g = car(i), to = home(level.vehicles[i]), up = v.up >= 0 ? .25 : 0;
         shuffling = true;
@@ -1569,7 +1579,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function achievements() {
         setPick('');
-        const far = {early: s.early, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // the ones that count up
+        const far = {early: s.early, room: s.room?.used, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // the ones that count up
         const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         panel(`<h2 id="bt">Achievements</h2><p>They pay when you win the level.</p><div class="scroll"><ul id="ach">${list}</ul></div><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
         $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it

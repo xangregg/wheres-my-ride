@@ -160,7 +160,7 @@
 // to use. The level.paid after them cost coins, which is up to the caller: here they only fill last.
 // s.aside is the group in the waiting area: {c: color, n: people left, from: first of them in the queue, base: where the group began}, or null.
 // s.early counts the vehicles called early by choice (see isEarly), and s.feats marks achievements that will pay if the level is won.
-// s.dig is what digging returns, or null before the first move.
+// s.dig is what digging returns, or null before the first move. s.room is about valet moves (see madeRoom), or null before the first.
     function start(level) {
         return {
             out: level.vehicles.map(() => 0),
@@ -170,6 +170,7 @@
             aside: null,
             early: 0,
             dig: null,
+            room: null,
             feats: {}
         };
     }
@@ -181,7 +182,8 @@
         q: s.q,
         aside: s.aside ? {...s.aside} : null,
         early: s.early || 0,
-        dig: s.dig || null,                            // never changed in place, so copies can share it
+        dig: s.dig || null,                            // this and room are never changed in place, so copies can share them
+        room: s.room || null,
         feats: {...s.feats}
     });
     const blocker = (level, s, i) => {
@@ -323,6 +325,30 @@
                 spots.push({way, to, level: next});
         }
         return {spots, trap};
+    }
+
+// Which valet moves made room that another vehicle then used? s.room is {moves: [{i, from}], used}: the moves nobody has made use
+// of yet, with where the vehicle stood before, and how many somebody has. A move was of use if the vehicle would be in the way
+// now, had it stayed. If it has left the lot since, it wasn't. Call this just before vehicle i drives out (no way), or before a valet
+// takes it one way (1 or -1). level must not be turned, because phones can turn a level between two moves.
+    function madeRoom(level, s, i, way) {
+        const {moves, used} = s.room || {moves: [], used: 0}, v = level.vehicles[i];
+        const roll = l => {
+            const to = rollTo(l, s, i, way);
+            return to ? Math.hypot(to[0] - v.x, to[1] - v.y) : 0;
+        };
+        const inTheWay = m => {
+            if (m.i === i || s.out[m.i])
+                return false;
+            const before = place(level, {[m.i]: m.from});
+            return way ? roll(before) < roll(level) - SLIDE_STEP / 2 : before.blockers[i].includes(m.i);
+        };
+        const hits = moves.filter(inTheWay), rest = moves.filter(m => !hits.includes(m));
+        s.room = {
+            moves: way ? [...rest, {i, from: [v.x, v.y]}] : rest,
+            used: used + new Set(hits.map(m => `${m.i} ${m.from}`)).size      // rolling back and forth between two places counts once
+        };
+        return s.room.used;
     }
 
 // The space where someone of color c would board: the matching vehicle with the fewest seats left, or -1.
@@ -743,6 +769,7 @@
         isRescue,
         noteValet,
         dugOut,
+        madeRoom,
         place,
         turn,
         turnBack,

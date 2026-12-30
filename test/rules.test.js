@@ -309,6 +309,37 @@ test('digging out a match counts what was cleared out of its way, by sending or 
     assert.equal(send(s, 0), 0, 'a new rider at the front, and the match is free');
 });
 
+test('a valet move counts as useful once another vehicle needs the room it made', () => {
+    // Car 0 faces right along the top. Car 1 stands across its way, facing down, with room to roll. Car 2 is out of the way.
+    const cars = [{x: 2, y: 1.5, a: 0}, {x: 6, y: 1.5, a: 2}, {x: 2, y: 4.5, a: 0}].map(v => ({len: 2, up: -1, under: -1, ...v}));
+    const lot = at => ({...R.place({cols: 9, rows: 8, decks: [], vehicles: cars}, at), queue: [5], bays: 4, paid: 0});
+    const begin = () => R.start({...lot({}), colors: [0, 1, 2]});
+    const clear = lot({1: [6, 5]});
+    assert.equal(R.blocker(lot({}), begin(), 0), 1);
+    assert.equal(R.blocker(clear, begin(), 0), -1);
+
+    let s = begin();
+    assert.equal(R.madeRoom(lot({}), s, 1, 1), 0, 'of no use yet');
+    assert.equal(R.madeRoom(clear, s, 2), 0, 'not in the way of car 2');
+    s = R.copy(s);
+    assert.equal(R.madeRoom(clear, s, 0), 1);
+    assert.equal(R.madeRoom(clear, s, 0), 1, 'counts once');
+
+    s = begin();
+    R.madeRoom(lot({}), s, 1, 1);
+    assert.equal(R.madeRoom(clear, s, 0, 1), 1, 'another valet move uses the room');
+
+    s = begin();
+    R.madeRoom(lot({}), s, 1, 1);
+    s.out[1] = 1;
+    assert.equal(R.madeRoom(clear, s, 0), 0, 'it left, so the move was for nothing');
+
+    s = begin();
+    for (const [level, way] of [[lot({}), 1], [clear, -1], [lot({}), 1]])
+        R.madeRoom(level, s, 1, way);
+    assert.equal(R.madeRoom(clear, s, 0), 1, 'back and forth counts once');
+});
+
 test('a deck in use blocks the way under it, but not the way out from under it', () => {
     // A 3 x 3 deck in the top right corner of an empty lot, with one car on it. Directions: 0 right, 2 down, 4 left, 6 up.
     const free = (v, sent = 0) => {
