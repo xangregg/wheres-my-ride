@@ -106,7 +106,7 @@ const checks = {
         return open({n: 11});
     },
 
-    async 'Waiting area, Color swap and Airlift each cost 10 more per use, until a restart or the next level'() {
+    async 'Waiting area, Color swap and Airlift each cost 10 more per use, and Valet 5, until a restart or the next level'() {
         const tab = await open({n: 11, coins: 1000});
         const price = id => tab.evaluate(id => ['', '#quick [data-for=' + id + '] '].map((q, k) => Number(document.querySelector(k ? q + '.price' : `#${id} .price`).textContent)), id);
         const prices = async () => {
@@ -126,17 +126,20 @@ const checks = {
         assert.equal(await coins(tab), 1000 - 50 - 60);
         await tab.waitForTimeout(REPAINT);
         await use(tab, 'valet');
-        assert.equal(await prices(), '50 70 50 20 20 90');
+        assert.equal(await prices(), '50 70 50 25 20 90');
+        await tab.waitForTimeout(REPAINT);
+        await use(tab, 'valet');
+        assert.equal(await prices(), '50 70 50 30 20 90');
         await tab.waitForTimeout(REPAINT);
         await use(tab, 'lift');
-        assert.equal(await coins(tab), 1000 - 50 - 60 - 20 - 50);
+        assert.equal(await coins(tab), 1000 - 50 - 60 - 20 - 25 - 50);
         await use(tab, 'hold');
-        assert.equal(await prices(), '60 70 60 20 20 90');
+        assert.equal(await prices(), '60 70 60 30 20 90');
         await reload(tab);
-        assert.equal(await prices(), '60 70 60 20 20 90', 'after a reload');
+        assert.equal(await prices(), '60 70 60 30 20 90', 'after a reload');
         await use(tab, 'shuffle');                   // makes a new state of play
         await tab.waitForTimeout(REPAINT);
-        assert.equal(await prices(), '60 70 60 20 20 90', 'after a shuffle');
+        assert.equal(await prices(), '60 70 60 30 20 90', 'after a shuffle');
         await tab.click('#restart');
         await tab.click('#cy');
         assert.equal(await prices(), '50 50 50 20 20 90', 'after a restart');

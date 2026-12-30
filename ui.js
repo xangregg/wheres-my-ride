@@ -16,9 +16,8 @@
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
     const PRICE = {hold: 50, swap: 50, lift: 50, valet: 20, peek: 20, shuffle: 90};
-    const RISING = ['hold', 'swap', 'lift'];
+    const RISE = {hold: 10, swap: 10, lift: 10, valet: 5};      // coins; each use of one of these adds this to its own price, until the next level
     const ROLL = 450;                  // ms for a price to turn to its new value
-    const RISE = 10;                   // coins; each use of one of those adds this to its own price, until the next level
     const POWERS = Object.keys(PRICE);
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
@@ -1038,7 +1037,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
 
-    const price = k => PRICE[k] + (RISING.includes(k) ? RISE * (uses[k] || 0) : 0);
+    const price = k => PRICE[k] + (RISE[k] || 0) * (uses[k] || 0);
 
     function pay(k, cost = price(k)) {                   // k: a power-up or 'space'
         save.coins -= cost;
