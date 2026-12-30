@@ -406,10 +406,66 @@ const checks = {
         return tab;
     },
 
+    async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
+        const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1}, NAME = /Leap of faith/;
+        const start = () => open({n: 4, name: 'Cogswell Theater', coins: 100, ach});
+        // Random play finds a way to clear the deck with one space left and the only match under it, that can still be won.
+        const go = tab => tab.evaluate(() => {
+            const level = Rules.makeLevel(4, Rules.seedOf('Cogswell Theater'), 5), r = Rules.rng(1), click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            for (let k = 0; k < 20000; k++) {
+                const s = Rules.start(level), path = [];
+                while (!Rules.won(level, s) && !Rules.stuck(level, s)) {
+                    const free = Rules.freeList(level, s), i = free[Math.floor(r() * free.length)], up = level.vehicles[i].up;
+                    Rules.send(level, s, i);
+                    path.push(i);
+                    if (up >= 0 && !Rules.deckBusy(level, s, up)) {
+                        const rest = Rules.isRescue(level, s, up) && Rules.solve(level, s, 3000).moves;
+                        if (rest) {
+                            path.forEach(click);
+                            window.finish = () => rest.forEach(click);
+                            return true;
+                        }
+                        break;
+                    }
+                }
+            }
+            return false;
+        });
+        const pills = tab => tab.evaluate(() => document.querySelector('#say').textContent);
+        const tab = await start();
+        assert.ok(await go(tab), 'this level has a way to do it');
+        assert.equal((await saved(tab)).game.s.feats.leap, 1);
+        assert.doesNotMatch(await pills(tab), NAME);
+        await tab.waitForSelector('.deck.gone', {state: 'attached', timeout: END_WAIT});
+        assert.match(await pills(tab), /Leap of faith! Now win/);
+        assert.equal(await coins(tab), 100);
+        await tab.evaluate(() => window.finish());
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await tab.textContent('#box'), /Leap of faith\+50/);
+
+        const seen = await start();
+        await seen.click('#peek');
+        await seen.click('#peek');                   // turned off again, but it was bought
+        assert.ok(await go(seen));
+        assert.equal((await saved(seen)).game.s.feats.leap, undefined);
+
+        const again = await start();
+        assert.ok(await go(again));
+        await again.click('#restart');
+        await again.click('#cy');
+        await reload(again);
+        assert.ok(await go(again));
+        assert.equal((await saved(again)).game.s.feats.leap, undefined);
+        assert.deepEqual([...tab.errors, ...seen.errors, ...again.errors], []);
+        await seen.context().close();
+        await again.context().close();
+        return tab;
+    },
+
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 14/);
+            assert.match(await tab.textContent('#achn'), /^0 of 15/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
@@ -609,7 +665,7 @@ const checks = {
         await rush(jam, 'jam');
         await jam.waitForSelector('#sr', {timeout: END_WAIT});
         await jam.click('#achs');
-        assert.equal(await jam.locator('#ach li').count(), 14);
+        assert.equal(await jam.locator('#ach li').count(), 15);
         await jam.click('#ak');
         assert.ok(await jam.isVisible('#sr'));
         assert.deepEqual(jam.errors, []);

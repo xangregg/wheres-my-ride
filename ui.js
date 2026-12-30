@@ -52,6 +52,7 @@
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
         ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
+        ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
     const $ = id => document.getElementById(id), svg = $('scene');
@@ -82,10 +83,11 @@
         used: {},
         spoiled: false,
         restarts: 0,
+        again: 0,
         start: null,
         game: null,
         v: 2
-    });   // spoiled: restarted or used a power-up in this level. start: what a restart puts back, {n, coins, used}
+    });   // spoiled: restarted or used a power-up in this level. again: the last level that was restarted. start: what a restart puts back, {n, coins, used}
     let save = {...fresh('First game', 'medium'), sound: false, fast: false};
     let scores = [];
     let level;                         // as it is drawn: with valet moves, and turned on some phones
@@ -103,6 +105,7 @@
     let shuffling = false;
     let pick = '';
     let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
+    let leapt = -1;                    // the deck that hides a Leap of faith, until it lifts
     let armed = '';                    // the small button that was tapped once and is waiting for a second tap
     let asked = null;                  // {i, t}: the vehicle that was offered a paid space, and when
     let at = {};                       // where a valet has put vehicles in this level: index to [x, y], as if the lot had not been turned
@@ -875,6 +878,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         await wait(650);
         d.classList.add('gone');
         sound('deck');
+        if (leapt === k) {
+            leapt = -1;
+            cheer('leap');
+        }
         level.vehicles.forEach((v, i) => {
             if (v.under === k && !s.out[i]) {
                 const t = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -1009,6 +1016,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 feat('last');
             if (both)
                 feat('both');
+            if (!paid && save.again !== save.n && R.isRescue(level, s, up) && mark('leap'))      // blindly: Peek or an earlier try would have shown it
+                leapt = up;     // the message waits for the deck to lift, or it would give away what is there
         }
         hud();
         store();
@@ -1157,6 +1166,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         rewind();
         if (save.restarts !== null)
             save.restarts++;
+        save.again = save.n;
         save.spoiled = true;
         load(save.n);
     }
@@ -1397,13 +1407,21 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         back = null;
     }
 
-    function feat(k) {                            // an achievement done in the middle of a level. It pays if the level is won
+// An achievement done in the middle of a level. It pays if the level is won.
+    function feat(k) {
+        if (mark(k))
+            cheer(k);
+    }
+
+    function mark(k) {                            // returns whether it is new
         s.feats ??= {};                           // a game saved before there were any
         if (save.ach[k] || s.feats[k])
-            return;
+            return false;
         s.feats[k] = 1;
-        say(`${ACH.find(a => a[0] === k)[1]}! Now win the level.`, 'win');
+        return true;
     }
+
+    const cheer = k => say(`${ACH.find(a => a[0] === k)[1]}! Now win the level.`, 'win');
 
     function win() {
         const n = save.n, isNew = n >= save.max, broke = n >= COUNTS_FROM && save.coins < 25, rows = [];                 // isNew: not a replay from an older version of the game
@@ -1681,6 +1699,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         moved = paid = peek = false;
         s = R.start(level);
         at = {};
+        leapt = -1;
         if (game?.gen === R.GEN && game.n === n && game.s?.out?.length === level.vehicles.length)
             ({s, moved = false, peek = false, paid = false, at = {}} = game);
         else {

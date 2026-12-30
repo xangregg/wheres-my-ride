@@ -264,6 +264,20 @@ test('a valet refuses a move that would lock vehicles in a ring', () => {
     assert.ok(found > 0);
 });
 
+test('clearing a deck is a rescue only with one free space left and the only match underneath', () => {
+    // A car on a deck has just left. Under it was car 1, and car 2 stood in the open. The front of the line needs color 0.
+    const vehicles = [{x: 7, y: 1.5, len: 2, a: 0, up: 0, under: -1}, {x: 7, y: 1.5, len: 2, a: 0, up: -1, under: 0}, {x: 2, y: 4.5, len: 2, a: 4, up: -1, under: -1}];
+    const level = {...R.place({cols: 8, rows: 6, decks: [{x: 5, y: 0, w: 3, h: 3}], vehicles}, {}), queue: [0], bays: 2, paid: 1};
+    const rescue = (colors, bays) => R.isRescue(level, {out: [1, 0, 0], colors, bays, q: 0, aside: null}, 0);
+    const used = {v: 0, n: 0};
+    assert.ok(rescue([1, 0, 1], [used, null, null]));
+    assert.ok(!rescue([1, 0, 1], [null, null, null]), 'two free spaces left');
+    assert.ok(!rescue([1, 0, 1], [used, used, null]), 'only a paid space left');
+    assert.ok(!rescue([1, 0, 0], [used, null, null]), 'a match in the open too');
+    assert.ok(!rescue([1, 1, 0], [used, null, null]), 'a match in the open only');
+    assert.ok(!rescue([1, 1, 1], [used, null, null]), 'no match');
+});
+
 test('a deck in use blocks the way under it, but not the way out from under it', () => {
     // A 3 x 3 deck in the top right corner of an empty lot, with one car on it. Directions: 0 right, 2 down, 4 left, 6 up.
     const free = (v, sent = 0) => {

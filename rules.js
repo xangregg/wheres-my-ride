@@ -197,6 +197,14 @@
         return s.colors[i] !== front && freeList(level, s).some(j => s.colors[j] === front);
     }
 
+// Did clearing deck d save the day? Call it after the last vehicle has left the deck. One free space is left, and the only
+// vehicles that can go and match the front of the line were hidden under the deck.
+    function isRescue(level, s, d) {
+        const room = s.bays.slice(0, level.bays).filter(b => !b).length,
+            match = freeList(level, s).filter(i => s.colors[i] === level.queue[s.q]);
+        return room === 1 && match.length > 0 && match.every(i => level.vehicles[i].under === d);
+    }
+
 // ---------- valet ----------
 // Put vehicles somewhere else: at maps an index to [x, y]. Returns a new level, so the one passed in stays as it was made.
     const place = (level, at) => link({
@@ -692,6 +700,7 @@
         blocker,
         noOtherMove,
         isEarly,
+        isRescue,
         place,
         turn,
         turnBack,
