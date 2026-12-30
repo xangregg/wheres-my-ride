@@ -511,6 +511,34 @@ const checks = {
         return tab;
     },
 
+    async 'Delayed gratification comes with the last vehicle that can leave from the ground, before the deck is cleared'() {
+        const tab = await open({n: 4, name: 'Lake Hotel', ach: {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, leap: 1}});
+        const [before, after, busy] = await tab.evaluate(() => {
+            const level = Rules.makeLevel(4, Rules.seedOf('Lake Hotel'), 5), r = Rules.rng(1), feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats.last;
+            for (let k = 0; k < 20000; k++) {       // random play from the ground, until only the deck is left
+                const s = Rules.start(level), path = [];
+                while (!Rules.stuck(level, s) && !Rules.decksOnly(level, s)) {
+                    const free = Rules.freeList(level, s).filter(i => level.vehicles[i].up < 0), i = free[Math.floor(r() * free.length)];
+                    Rules.send(level, s, i);
+                    path.push(i);
+                }
+                if (!Rules.decksOnly(level, s))
+                    continue;
+                const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+                path.slice(0, -1).forEach(click);
+                const before = feats();
+                click(path.at(-1));
+                return [before ?? 0, feats(), Rules.deckBusy(level, s, 0)];
+            }
+            return [];
+        });
+        assert.deepEqual([before, after, busy], [0, 1, true]);
+        assert.match(await said(tab), /Delayed gratification! Now win/);
+        assert.equal(await coins(tab), 500);
+        assert.deepEqual(tab.errors, []);
+        return tab;
+    },
+
     async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
         const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1}, NAME = /Leap of faith/;
         const start = () => open({n: 4, name: 'Cogswell Theater', coins: 100, ach});

@@ -188,7 +188,11 @@
         return -1;
     };
     const freeList = (level, s) => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && blocker(level, s, i) < 0);
-    const noOtherMove = (level, s, i) => freeList(level, s).every(j => j === i);
+// Can vehicles leave from decks only? Then a deck has to be cleared next.
+    function decksOnly(level, s) {
+        const free = freeList(level, s);
+        return free.length > 0 && free.every(i => level.vehicles[i].up >= 0);
+    }
 
 // Is sending i now a choice to plan ahead? Only if a match for the front of the line could have gone instead: with no
 // match free, sending another color is forced, and happens to players who never plan.
@@ -698,7 +702,7 @@
         start,
         copy,
         blocker,
-        noOtherMove,
+        decksOnly,
         isEarly,
         isRescue,
         place,

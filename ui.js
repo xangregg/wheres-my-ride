@@ -54,7 +54,7 @@
         ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
-        ['last', 'Delayed gratification', 'Clear a deck when no other vehicle can leave', 40],
+        ['last', 'Delayed gratification', 'Before clearing a deck, send every other vehicle that can leave', 40],
         ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
@@ -999,7 +999,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             setPick('');
         const log = [], base = s.aside?.base, up = level.vehicles[i].up,
             mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length,
-            waited = R.noOtherMove(level, s, i);
+            waited = R.decksOnly(level, s);
         if (!lift && R.isEarly(level, s, i))
             s.early = (s.early || 0) + 1;
         const bay = R.send(level, s, i, log, lift);
@@ -1012,12 +1012,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (mates > 1)
             feat('triple');
         convoy(log);
+        if (waited || R.decksOnly(level, s))            // before the move counts too: a valet move can leave only the decks
+            feat('last');
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
             const both = level.decks.length > 1 && level.vehicles.every((v, k) => !!s.out[k] === v.up >= 0);     // every deck vehicle is out, and nothing else
             if (both || level.vehicles.every((v, k) => !s.out[k] || v.up === up))
                 feat('first');  // also for both decks in turns, or the harder one could come without this
-            if (waited)
-                feat('last');
             if (both)
                 feat('both');
             if (!paid && save.again !== save.n && R.isRescue(level, s, up) && mark('leap'))      // blindly: Peek or an earlier try would have shown it
