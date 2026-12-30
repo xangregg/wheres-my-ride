@@ -24,7 +24,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Now | Before, and why it changed |
 |---|---|
 | Color alone identifies vehicles and riders | A symbol for each color was distracting, and basic symbols carry their own meanings. Instead, blue and purple differ in lightness, for red-green color blindness; check that when changing a color |
-| Windows are a darker shade of the vehicle's own color (`TINT`), one for each seat on vans and buses | They were nearly black: they looked like tires, and competed with the direction arrow. Pale blue ones competed with the white arrows and made the lot busier, and slate looked muddy on green and blue |
+| Vans and buses have only a windshield, and one, two or three direction arrows tell the sizes apart (`HEADS`). Glass is a darker shade of the vehicle's own color (`TINT`) | Side windows were nearly black: they looked like tires, and competed with the arrow. Pale blue ones made the lot busier, and slate looked muddy on green and blue. Tinted ones, one per rider, ran into the seats when tall enough to look like windows. Arrows spread along the whole vehicle looked unrelated |
 | The Gridlock box sits above the lot and ignores the first half second | In the middle, it hid the lot while asking for a decision, and stray clicks could spend coins |
 | Sizes 1x2, 1x2.5 and 1x3 with 4, 6 and 8 seats | 1x2, 1x3 and 1x4 packed less interestingly and needed bigger bays |
 | Angled bays at full vehicle size | Vehicles used to shrink to fit; parallel bays would be wider than the lot |

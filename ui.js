@@ -216,28 +216,25 @@
 
 // ---------- drawing ----------
     const TINT = .36;                  // how much darker windows are than the paint
-    const PANE = 13;                   // px, the length of a side window
+    const HEADS = {2: 1, 2.5: 2, 3: 3};          // direction arrows, by length: they tell the sizes apart
+    const HEAD_GAP = 16;               // px from one arrow to the next
     function vehicle(i) {
         const v = level.vehicles[i], [name, fill, ink] = COLORS[s.colors[i]], L = 2 * R.HL(v.len) * C, w = 2 * R.HW * C,
             x = -L / 2, y = -w / 2;
-        const glass = `fill="#000" fill-opacity="${TINT}"`, win = [], pips = [], hid = covered(i);
-        if (v.len > 2)
-            for (let n = 0; n < R.SEATS[v.len]; n += 2) {          // a window beside each seat
-                const k = seat(v.len, n)[0] - PANE / 2;
-                win.push(`<rect x="${k}" y="${y + 2}" width="${PANE}" height="4.5" rx="1.5" ${glass}/><rect x="${k}" y="${-y - 6.5}" width="${PANE}" height="4.5" rx="1.5" ${glass}/>`);
-            }
+        const glass = `fill="#000" fill-opacity="${TINT}"`, pips = [], hid = covered(i);
         const roof = v.len === 2 ? `<path d="M${x + 11} ${y + 4}H${L / 2 - 21}L${L / 2 - 13} ${y + 3}V${-y - 3}L${L / 2 - 21} ${-y - 4}H${x + 11}z" ${glass}/><rect x="${x + 14}" y="${y + 4}" width="${L - 36}" height="${w - 8}" rx="4" fill="${fill}" class="paint"/>`
-            : `${win.join('')}<rect x="${L / 2 - 11}" y="${y + 4}" width="6" height="${w - 8}" rx="2" ${glass}/><rect x="${x + 5}" y="${y + 8}" width="${L - 19}" height="${w - 16}" rx="4" fill="#fff" opacity=".17"/>`;
+            : `<rect x="${L / 2 - 11}" y="${y + 4}" width="6" height="${w - 8}" rx="2" ${glass}/><rect x="${x + 5}" y="${y + 6.5}" width="${L - 19}" height="${w - 13}" rx="4" fill="#fff" opacity=".17"/>`;
         for (let n = 0; n < R.SEATS[v.len]; n++) {
             const [a, b] = seat(v.len, n);
             pips.push(`<circle cx="${a}" cy="${b}" r="4.2"/>`);
         }
-        const a = v.len === 2 ? -1 : L / 2 - 25;
+        const lead = v.len === 2 ? -1 : L / 2 - 25;
+        const heads = Array.from({length: HEADS[v.len]}, (_, k) => lead - k * HEAD_GAP).map(a => `M${a - 7}-6.5 ${a + 1} 0 ${a - 7} 6.5`).join('');
         return `<g class="veh" data-i="${i}" ${hid ? 'aria-hidden="true"' : `tabindex="0" role="button" aria-label="${name} ${KIND[v.len]}, ${R.SEATS[v.len]} seats, facing ${WAY[v.a]}${v.up >= 0 ? ', on the deck' : ''}"`}>
 <rect class="sh" x="${x}" y="${y}" width="${L}" height="${w}" rx="7" fill="#000" opacity=".28"/>
 <rect class="body paint" x="${x}" y="${y}" width="${L}" height="${w}" rx="${v.len === 2 ? 9 : 6}" fill="${fill}" stroke="#0004" stroke-width="1.5"/>
 <path d="M${L / 2 - 2} ${y + 4}v5M${L / 2 - 2} ${-y - 4}v-5" stroke="#fff6c9" stroke-width="3" stroke-linecap="round"/>${roof}
-<path class="arrow" d="M${a - 7}-6.5 ${a + 1} 0 ${a - 7} 6.5" fill="none" stroke="${ink}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="arrow" d="${heads}" fill="none" stroke="${ink}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
 <g class="haz">${[-1, 1].map(p => [-1, 1].map(q => `<circle cx="${p * (L / 2 - 4)}" cy="${q * (w / 2 - 4)}" r="4"/>`).join('')).join('')}</g><g class="seats" style="--on:${ink}">${pips.join('')}</g></g>`;
     }
 
