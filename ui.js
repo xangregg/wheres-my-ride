@@ -15,7 +15,7 @@
             ['Planetarium', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {hold: 60, swap: 50, shuffle: 90, lift: 50, valet: 20, peek: 20};
+    const PRICE = {hold: 60, swap: 50, lift: 50, valet: 20, peek: 20, shuffle: 90};
     const POWERS = Object.keys(PRICE);
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
@@ -1337,7 +1337,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
 // The small buttons for phones stand in for the full ones, which are hidden there: just the picture and the price.
-    const QUICK = ['hold', 'swap', 'shuffle', 'lift', 'valet', 'peek'];
+    const QUICK = ['hold', 'swap', 'lift', 'valet', 'peek', 'shuffle'];
     const AT_ONCE = ['hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
     function mirror() {
         for (const k of QUICK) {
