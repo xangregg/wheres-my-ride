@@ -215,16 +215,19 @@
     const home = v => [LX() + v.x * C, TOP + v.y * C];
 
 // ---------- drawing ----------
+    const TINT = .36;                  // how much darker windows are than the paint
+    const PANE = 13;                   // px, the length of a side window
     function vehicle(i) {
         const v = level.vehicles[i], [name, fill, ink] = COLORS[s.colors[i]], L = 2 * R.HL(v.len) * C, w = 2 * R.HW * C,
             x = -L / 2, y = -w / 2;
-        const glass = '#26384a', win = [], pips = [], hid = covered(i);
-        const pane = v.len === 3 ? 26 : 25;               // two windows a side on a van, three on a bus
+        const glass = `fill="#000" fill-opacity="${TINT}"`, win = [], pips = [], hid = covered(i);
         if (v.len > 2)
-            for (let k = x + 9; k + pane < L / 2 - 14; k += pane + 4)
-                win.push(`<rect x="${k}" y="${y + 1.5}" width="${pane}" height="3.5" rx="1" fill="${glass}"/><rect x="${k}" y="${-y - 5}" width="${pane}" height="3.5" rx="1" fill="${glass}"/>`);
-        const roof = v.len === 2 ? `<path d="M${x + 11} ${y + 4}H${L / 2 - 21}L${L / 2 - 13} ${y + 3}V${-y - 3}L${L / 2 - 21} ${-y - 4}H${x + 11}z" fill="${glass}"/><rect x="${x + 14}" y="${y + 4}" width="${L - 36}" height="${w - 8}" rx="4" fill="${fill}" class="paint"/>`
-            : `${win.join('')}<rect x="${L / 2 - 11}" y="${y + 4}" width="6" height="${w - 8}" rx="2" fill="${glass}"/><rect x="${x + 5}" y="${y + 6.5}" width="${L - 19}" height="${w - 13}" rx="4" fill="#fff" opacity=".17"/>`;
+            for (let n = 0; n < R.SEATS[v.len]; n += 2) {          // a window beside each seat
+                const k = seat(v.len, n)[0] - PANE / 2;
+                win.push(`<rect x="${k}" y="${y + 2}" width="${PANE}" height="4.5" rx="1.5" ${glass}/><rect x="${k}" y="${-y - 6.5}" width="${PANE}" height="4.5" rx="1.5" ${glass}/>`);
+            }
+        const roof = v.len === 2 ? `<path d="M${x + 11} ${y + 4}H${L / 2 - 21}L${L / 2 - 13} ${y + 3}V${-y - 3}L${L / 2 - 21} ${-y - 4}H${x + 11}z" ${glass}/><rect x="${x + 14}" y="${y + 4}" width="${L - 36}" height="${w - 8}" rx="4" fill="${fill}" class="paint"/>`
+            : `${win.join('')}<rect x="${L / 2 - 11}" y="${y + 4}" width="6" height="${w - 8}" rx="2" ${glass}/><rect x="${x + 5}" y="${y + 8}" width="${L - 19}" height="${w - 16}" rx="4" fill="#fff" opacity=".17"/>`;
         for (let n = 0; n < R.SEATS[v.len]; n++) {
             const [a, b] = seat(v.len, n);
             pips.push(`<circle cx="${a}" cy="${b}" r="4.2"/>`);
