@@ -32,11 +32,11 @@
     const SPACE_PRICE = [50, 75];      // coins, for the first paid space and the second
     const PAID_FROM = 2;               // level
 // Blue and purple differ in lightness as well as hue, so that red-green color-blind players can tell them apart.
-// Name, paint, arrow, and how much white is on the roof of a van or bus. That makes every roof stand out about equally: a difference
-// of 5 in OKLab (x 100). The same share for all was barely visible on yellow and strong on purple. White can't get lighter.
+// Name, paint, arrow, and the line around the roof of a van or bus. The lines are see-through white, or black on white, and stand out
+// about equally: a difference of 8 from the paint in OKLab (x 100). One strength for all was barely visible on yellow and strong on purple.
     const COLORS = [
-        ['red', '#e8402a', '#fff', .155], ['blue', '#2b7de0', '#fff', .125], ['yellow', '#ffcf33', '#3a2c00', .32], ['green', '#2fa35a', '#fff', .14],
-        ['purple', '#823caa', '#fff', .1], ['pink', '#ff9ec4', '#4d0f2a', .23], ['white', '#f4f4f1', '#222', 0]
+        ['red', '#e8402a', '#fff', '#ffffff3b'], ['blue', '#2b7de0', '#fff', '#ffffff32'], ['yellow', '#ffcf33', '#3a2c00', '#ffffff77'], ['green', '#2fa35a', '#fff', '#ffffff39'],
+        ['purple', '#823caa', '#fff', '#ffffff29'], ['pink', '#ff9ec4', '#4d0f2a', '#ffffff5c'], ['white', '#f4f4f1', '#222', '#0000001c']
     ];
     const DOTS = ['🔴', '🔵', '🟡', '🟢', '🟣', '🌸', '⚪'];      // the same colors, for shared results. There is no pink circle
     const HAIR = ['#3b2a20', '#4a2f1e', '#1f1b1b', '#2c2320', '#5a3a26', '#33291f'];
@@ -241,10 +241,10 @@
     const HEADS = {2: 1, 2.5: 2, 3: 3};          // direction arrows, by length: they tell the sizes apart
     const HEAD_GAP = 16;               // px from one arrow to the next
     const SHIELD = {2.5: 10, 3: 6};    // px from front to back of a windshield: a van's is taller, unlike a bus's
-    const ROOF = 4;                    // px of darker edge beside the light roof of a van or bus
+    const ROOF = 4;                    // px from the side of a van or bus to the line around its roof
     function vehicle(i) {
         const v = level.vehicles[i];
-        const [name, fill, ink, shine] = COLORS[s.colors[i]];
+        const [name, fill, ink, line] = COLORS[s.colors[i]];
         const L = 2 * R.HL(v.len) * C;
         const w = 2 * R.HW * C;
         const x = -L / 2;
@@ -253,7 +253,7 @@
         const pips = [];
         const hid = covered(i);
         const roof = v.len === 2 ? `<path d="M${x + 11} ${y + 4}H${L / 2 - 21}L${L / 2 - 13} ${y + 3}V${-y - 3}L${L / 2 - 21} ${-y - 4}H${x + 11}z" ${glass}/><rect x="${x + 14}" y="${y + 4}" width="${L - 36}" height="${w - 8}" rx="4" fill="${fill}" class="paint"/>`
-            : `<rect x="${L / 2 - 5 - SHIELD[v.len]}" y="${y + 4}" width="${SHIELD[v.len]}" height="${w - 8}" rx="2" ${glass}/><rect x="${x + ROOF}" y="${y + ROOF}" width="${L - ROOF - 8 - SHIELD[v.len]}" height="${w - 2 * ROOF}" rx="4" fill="#fff" class="roof" fill-opacity="${shine}"/>`;
+            : `<rect x="${L / 2 - 5 - SHIELD[v.len]}" y="${y + 4}" width="${SHIELD[v.len]}" height="${w - 8}" rx="2" ${glass}/><rect x="${x + ROOF}" y="${y + ROOF}" width="${L - ROOF - 8 - SHIELD[v.len]}" height="${w - 2 * ROOF}" rx="4" fill="none" stroke="${line}" stroke-width="2" class="roof"/>`;
         for (let n = 0; n < R.SEATS[v.len]; n++) {
             const [a, b] = seat(v.len, n);
             pips.push(`<circle cx="${a}" cy="${b}" r="4.2"/>`);
@@ -1430,8 +1430,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function paint(i, c) {
         const g = car(i);
-        const [name, fill, ink, shine] = COLORS[c];
-        g.querySelector('.roof')?.setAttribute('fill-opacity', shine);
+        const [name, fill, ink, line] = COLORS[c];
+        g.querySelector('.roof')?.setAttribute('stroke', line);
         g.querySelectorAll('.paint').forEach(e => e.setAttribute('fill', fill));
         g.querySelector('.arrow').setAttribute('stroke', ink);
         g.querySelector('.seats').style.setProperty('--on', ink);
