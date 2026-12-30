@@ -11,7 +11,7 @@
     const VENUES = [
         [['Cogswell', 'Chapel Hill', 'Durham', 'Raleigh', 'Briar Creek', 'Boylan Heights', 'Glenwood', 'Fuquay-Varina', 'Wilmington', 'New Bern', 'Asheville', 'Boone'],
             ['Grand Hotel', 'Hotel', 'Opera House', 'Concert Hall', 'Theater', 'Arena', 'Stadium', 'Ballroom', 'Museum', 'Convention Center', 'Meeting House']],
-        [['Cape Fear', 'Lake Forest', 'Braggtown', 'Hayti', 'Hillandale', 'Carrboro', 'Hillsborough', 'Meadowmont', 'Mama Dip\'s', 'Ackland'],
+        [['Cape Fear', 'Lake Forest', 'Braggtown', 'Hayti', 'Hillandale', 'Carrboro', 'Hillsborough', 'Meadowmont', 'Franklin', 'Northside'],
             ['Planetarium', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
