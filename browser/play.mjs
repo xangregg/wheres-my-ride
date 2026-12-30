@@ -779,11 +779,12 @@ const checks = {
                 return Math.max(0, box.bottom - lot.top) / lot.height;
             });
             assert.ok(covered < (device === DESKTOP ? .01 : .35), `covers ${Math.round(covered * 100)}% of the lot`);
-            await tab.click('#se');
-            assert.equal(await tab.evaluate(() => document.activeElement.textContent), 'Keep playing');
-            await tab.click('#en');
-            await tab.click('#sr');         // back in the Gridlock box, and working
-            assert.ok(await tab.isHidden('#over'));
+            await tab.click('#se');         // ends the game without asking
+            assert.ok(await tab.isVisible('#nf'));
+            assert.ok((await saved(tab)).ended);
+            await tab.keyboard.press('Escape');
+            assert.ok(await tab.isVisible('#nf'), 'no way back to the Gridlock box');
+            assert.deepEqual(tab.errors, []);
         }
         return tab;
     },
@@ -877,6 +878,7 @@ const checks = {
         await jam.click('#end');
         await jam.click('#en');
         assert.ok(await jam.isVisible('#sr'));
+        assert.equal(await jam.evaluate(() => document.querySelector('#box').classList.contains('jam')), true);
         await jam.click('#end');
         await jam.click('#ey');
         assert.ok(await jam.isVisible('#nf'));

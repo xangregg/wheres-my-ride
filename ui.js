@@ -1718,7 +1718,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         aboveLot();
         settleIn();
         $('box').focus({preventScroll: true});      // not on a button: Enter would spend coins
-        $('se').onclick = askEnd;
+        $('se').onclick = endGame;                    // no question first: this is no stray click, and the game was stuck
         $('sr').onclick = restart;
         if ($('sh'))
             $('sh').onclick = hold;
