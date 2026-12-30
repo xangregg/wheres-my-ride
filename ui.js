@@ -218,12 +218,14 @@
     const TINT = .36;                  // how much darker windows are than the paint
     const HEADS = {2: 1, 2.5: 2, 3: 3};          // direction arrows, by length: they tell the sizes apart
     const HEAD_GAP = 16;               // px from one arrow to the next
+    const SHIELD = {2.5: 10, 3: 6};    // px from front to back of a windshield: a van's is taller, unlike a bus's
+    const ROOF = 4;                    // px of darker edge beside the light roof of a van or bus
     function vehicle(i) {
         const v = level.vehicles[i], [name, fill, ink] = COLORS[s.colors[i]], L = 2 * R.HL(v.len) * C, w = 2 * R.HW * C,
             x = -L / 2, y = -w / 2;
         const glass = `fill="#000" fill-opacity="${TINT}"`, pips = [], hid = covered(i);
         const roof = v.len === 2 ? `<path d="M${x + 11} ${y + 4}H${L / 2 - 21}L${L / 2 - 13} ${y + 3}V${-y - 3}L${L / 2 - 21} ${-y - 4}H${x + 11}z" ${glass}/><rect x="${x + 14}" y="${y + 4}" width="${L - 36}" height="${w - 8}" rx="4" fill="${fill}" class="paint"/>`
-            : `<rect x="${L / 2 - 11}" y="${y + 4}" width="6" height="${w - 8}" rx="2" ${glass}/><rect x="${x + 5}" y="${y + 6.5}" width="${L - 19}" height="${w - 13}" rx="4" fill="#fff" opacity=".17"/>`;
+            : `<rect x="${L / 2 - 5 - SHIELD[v.len]}" y="${y + 4}" width="${SHIELD[v.len]}" height="${w - 8}" rx="2" ${glass}/><rect x="${x + ROOF}" y="${y + ROOF}" width="${L - ROOF - 8 - SHIELD[v.len]}" height="${w - 2 * ROOF}" rx="4" fill="#fff" opacity=".17"/>`;
         for (let n = 0; n < R.SEATS[v.len]; n++) {
             const [a, b] = seat(v.len, n);
             pips.push(`<circle cx="${a}" cy="${b}" r="4.2"/>`);
