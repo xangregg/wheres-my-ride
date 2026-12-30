@@ -15,7 +15,9 @@
             ['Planetarium', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {hold: 60, swap: 50, lift: 50, valet: 20, peek: 20, shuffle: 90};
+    const PRICE = {hold: 50, swap: 50, lift: 50, valet: 20, peek: 20, shuffle: 90};
+    const RISING = ['hold', 'swap', 'lift'];
+    const RISE = 10;                   // coins; each use of one of those adds this to its own price, until the next level
     const POWERS = Object.keys(PRICE);
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
     const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
@@ -107,11 +109,12 @@
     let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
     let leapt = -1;                    // the deck that hides a Leap of faith, until it lifts
     let armed = '';                    // the small button that was tapped once and is waiting for a second tap
+    let uses = {};                     // how often each power-up was used in this level
     let asked = null;                  // {i, t}: the vehicle that was offered a paid space, and when
     let at = {};                       // where a valet has put vehicles in this level: index to [x, y], as if the lot had not been turned
 
     const store = () => {
-        save.game = {gen: R.GEN, n: save.n, s, moved, peek, paid, at};
+        save.game = {gen: R.GEN, n: save.n, s, moved, peek, paid, uses, at};
         try { localStorage.setItem(KEY, JSON.stringify(save)); }
         catch { /* play on without saving */ }
     };
@@ -981,7 +984,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
             return;
         }
-        const lift = pick === 'lift', fee = spacePrice(), cost = fee + (lift ? PRICE.lift : 0);
+        const lift = pick === 'lift', fee = spacePrice(), cost = fee + (lift ? price('lift') : 0);
         if (save.coins < cost)
             return say(`You need ${cost} coins for that.`);   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
         if (fee && !confirmed(i, cost, lift))
@@ -1030,8 +1033,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
 
-    function pay(k, price = PRICE[k]) {                  // k: a power-up or 'space'
-        save.coins -= price;
+    const price = k => PRICE[k] + (RISING.includes(k) ? RISE * (uses[k] || 0) : 0);
+
+    function pay(k, cost = price(k)) {                   // k: a power-up or 'space'
+        save.coins -= cost;
+        uses[k] = (uses[k] || 0) + 1;
         save.spoiled = moved = true;   // moved: there is something to restart
         save.used[k] = 1;
         if (powersUsed() === POWERS.length)
@@ -1178,9 +1184,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function afford(k) {
-        if (save.coins >= PRICE[k])
+        if (save.coins >= price(k))
             return true;
-        say(`You need ${PRICE[k]} coins for that.`);
+        say(`You need ${price(k)} coins for that.`);
         return false;
     }
 
@@ -1188,7 +1194,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const holdHelps = () => {
         const t = R.copy(s);
         R.setAside(level, t);
-        return !jammed(t, save.coins - PRICE.hold);
+        return !jammed(t, save.coins - price('hold'));
     };
 
     function hold() {
@@ -1313,7 +1319,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('gname').textContent = `${save.name}, ${MODES[save.mode][0].toLowerCase()}`;
         $('restart').disabled = save.ended || !moved || R.won(level, s);
         $('end').disabled = !!save.ended;
-        const poor = k => save.coins < PRICE[k];
+        const poor = k => save.coins < price(k);
+        for (const k in PRICE)
+            $(k).querySelector('.price span').textContent = price(k);
         for (const k in UNLOCK)
             $(k).hidden = !unlocked(k);
         $('shuffle').disabled = poor('shuffle');
@@ -1345,7 +1353,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             b.hidden = full.hidden;
             b.setAttribute('aria-disabled', full.disabled);      // it can still be tapped, to say what it is
             b.setAttribute('aria-pressed', armed === k || full.getAttribute('aria-pressed') === 'true');
-            b.querySelector('span').textContent = k === 'peek' && paid ? 0 : PRICE[k];
+            b.querySelector('span').textContent = k === 'peek' && paid ? 0 : price(k);
         }
     }
 
@@ -1461,6 +1469,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         moved = false;
         s = R.start(level);
         peek = paid = false;
+        uses = {};
         store();   // a reload starts this level fresh
         try {
             const j = JSON.parse(localStorage.getItem(KEY));
@@ -1683,7 +1692,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function stuckBox() {
         const fee = spacePrice(), need = COLORS[level.queue[s.q]][0];
-        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices"><button class="big" id="sr">Restart level</button>${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < PRICE.hold ? 'disabled' : ''}>Waiting area for ${PRICE.hold} coins</button>` : ''}<button class="alt" id="se">End game</button></div>`);
+        show(`<h2 id="bt">Gridlock</h2><p>${fee ? `The next space costs ${fee} coins` : 'Every space is taken'} and the next person needs a ${need} ride.</p><div class="choices"><button class="big" id="sr">Restart level</button>${unlocked('hold') && !s.aside && holdHelps() ? `<button class="alt" id="sh" ${save.coins < price('hold') ? 'disabled' : ''}>Waiting area for ${price('hold')} coins</button>` : ''}<button class="alt" id="se">End game</button></div>`);
         aboveLot();
         settleIn();
         $('box').focus({preventScroll: true});      // not on a button: Enter would spend coins
@@ -1697,11 +1706,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         save.n = n;
         level = flat = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1], SPACES - MODES[save.mode][1]);
         moved = paid = peek = false;
+        uses = {};
         s = R.start(level);
         at = {};
         leapt = -1;
         if (game?.gen === R.GEN && game.n === n && game.s?.out?.length === level.vehicles.length)
-            ({s, moved = false, peek = false, paid = false, at = {}} = game);
+            ({s, moved = false, peek = false, paid = false, uses = {}, at = {}} = game);
         else {
             if (game && save.start?.n === n)
                 rewind();            // the level itself has changed since it was saved
@@ -2004,7 +2014,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     for (const k in PRICE)
-        $(k).querySelector('.price').append(PRICE[k]);
+        $(k).querySelector('.price').append(document.createElement('span'));
     $('quick').innerHTML = QUICK.map(k => `<button type="button" data-for="${k}" aria-label="${$(k).querySelector('b').textContent}">${$(k).querySelector('svg').outerHTML}<b class="price"><i class="coin"></i><span></span></b></button>`).join('')
         + '<button type="button" id="menu" aria-label="More" aria-expanded="false" aria-controls="more-menu"><svg viewBox="0 0 34 34"><path d="M7 17h.01M17 17h.01M27 17h.01" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg></button>';
     $('quick').onclick = e => {

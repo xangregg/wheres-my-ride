@@ -13,6 +13,7 @@ const page = new URL('../index.html', import.meta.url).href;
 const KEY = 'loading-zone-1', BOARD = 'loading-zone-scores';
 const DESKTOP = {viewport: {width: 1000, height: 760}};
 const PHONE = {viewport: {width: 390, height: 664}, hasTouch: true, isMobile: true};
+const REPAINT = 1500; // ms for vehicles to change color, or for a valet move; no power-up can be used until then
 const END_WAIT = 60000; // ms for the last vehicles of a level to drive off
 const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'});
 
@@ -103,6 +104,66 @@ const checks = {
             await tab.context().close();
         }
         return open({n: 11});
+    },
+
+    async 'Waiting area, Color swap and Airlift each cost 10 more per use, until a restart or the next level'() {
+        const tab = await open({n: 11, coins: 1000});
+        const price = id => tab.evaluate(id => ['', '#quick [data-for=' + id + '] '].map((q, k) => Number(document.querySelector(k ? q + '.price' : `#${id} .price`).textContent)), id);
+        const prices = async () => {
+            const all = [];
+            for (const id of ['hold', 'swap', 'lift', 'valet', 'peek', 'shuffle']) {
+                const [full, small] = await price(id);
+                assert.equal(small, full, `${id} on the small button`);
+                all.push(full);
+            }
+            return all.join(' ');
+        };
+        assert.equal(await prices(), '50 50 50 20 20 90');
+        await use(tab, 'swap');
+        assert.equal(await prices(), '50 60 50 20 20 90');
+        await tab.waitForTimeout(REPAINT);
+        await use(tab, 'swap');
+        assert.equal(await coins(tab), 1000 - 50 - 60);
+        await tab.waitForTimeout(REPAINT);
+        await use(tab, 'valet');
+        assert.equal(await prices(), '50 70 50 20 20 90');
+        await tab.waitForTimeout(REPAINT);
+        await use(tab, 'lift');
+        assert.equal(await coins(tab), 1000 - 50 - 60 - 20 - 50);
+        await use(tab, 'hold');
+        assert.equal(await prices(), '60 70 60 20 20 90');
+        await reload(tab);
+        assert.equal(await prices(), '60 70 60 20 20 90', 'after a reload');
+        await use(tab, 'shuffle');                   // makes a new state of play
+        await tab.waitForTimeout(REPAINT);
+        assert.equal(await prices(), '60 70 60 20 20 90', 'after a shuffle');
+        await tab.click('#restart');
+        await tab.click('#cy');
+        assert.equal(await prices(), '50 50 50 20 20 90', 'after a restart');
+        assert.equal(await coins(tab), 1000);
+
+        // The raised price is the one that has to be affordable.
+        const poor = await open({n: 11, coins: 109});
+        await use(poor, 'swap');
+        assert.equal(await coins(poor), 59);
+        assert.ok(await poor.isDisabled('#swap'), 'one coin too few for the second');
+        assert.ok(!await poor.isDisabled('#lift'), 'enough for a first airlift');
+
+        const won = await open({n: 3, ach: {pair: 1}});
+        await use(won, 'hold', 3);
+        assert.equal(await won.textContent('#hold .price'), '60');
+        await won.evaluate(KEY => {                  // the way to win from here
+            const {s} = JSON.parse(localStorage.getItem(KEY)).game, level = Rules.makeLevel(3, 0, 5);
+            s.bays.length = 5;
+            Rules.solve(level, s).moves.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+        }, KEY);
+        await won.waitForSelector('#go', {timeout: END_WAIT});
+        await won.click('#go');
+        assert.equal(await won.textContent('#hold .price'), '50');
+        assert.deepEqual([...tab.errors, ...poor.errors, ...won.errors], []);
+        await poor.context().close();
+        await won.context().close();
+        return tab;
     },
 
     async 'Full service pays once every power-up has been used, over several levels, and the level is won'() {
@@ -840,12 +901,12 @@ const checks = {
     async 'phone: small buttons explain on the first tap and buy on the second'() {
         const tab = await open({n: 11}, {device: PHONE}), small = id => `#quick [data-for=${id}]`;
         for (const id of ['hold', 'peek', 'shuffle']) {
-            const before = await coins(tab);
+            const before = await coins(tab), price = Number(await tab.textContent(`#${id} .price`));     // some go up once used
             await tab.tap(small(id));
             assert.equal(await coins(tab), before, id);
             assert.match(await said(tab), /Tap again/);
             await tab.tap(small(id));
-            assert.equal(before - await coins(tab), Number(await tab.textContent(`#${id} .price`)), id);
+            assert.equal(before - await coins(tab), price, id);
         }
         return tab;
     },
