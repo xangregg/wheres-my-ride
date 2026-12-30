@@ -433,11 +433,17 @@ const checks = {
         });
         const pills = tab => tab.evaluate(() => document.querySelector('#say').textContent);
         const tab = await start();
+        await tab.evaluate(() => {                   // the deck is there for less than a second while it lifts, so note it when the message comes
+            new MutationObserver(() => {
+                if (/Leap of faith/.test(document.querySelector('#say').textContent))
+                    window.told ??= document.querySelector('.deck:not(.gone)') ? 'too early' : 'deck lifted';
+            }).observe(document.querySelector('#say'), {childList: true, subtree: true});
+        });
         assert.ok(await go(tab), 'this level has a way to do it');
         assert.equal((await saved(tab)).game.s.feats.leap, 1);
         assert.doesNotMatch(await pills(tab), NAME);
-        await tab.waitForSelector('.deck.gone', {state: 'attached', timeout: END_WAIT});
-        assert.match(await pills(tab), /Leap of faith! Now win/);
+        await tab.waitForFunction(() => window.told, null, {timeout: END_WAIT});
+        assert.equal(await tab.evaluate(() => window.told), 'deck lifted');
         assert.equal(await coins(tab), 100);
         await tab.evaluate(() => window.finish());
         await tab.waitForSelector('#go', {timeout: END_WAIT});
