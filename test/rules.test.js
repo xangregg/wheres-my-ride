@@ -273,6 +273,42 @@ test('clearing a deck is a rescue only with one free space left and the only mat
     assert.ok(!rescue([1, 1, 1], [used, null, null]), 'no match');
 });
 
+test('digging out a match counts what was cleared out of its way, by sending or by valet', () => {
+    // Three cars in a row, all facing right: 2 blocks 1, and 1 blocks 0. Car 3 is on its own. The front of the line needs color 0.
+    const vehicles = [2, 5, 8].map(x => ({x, y: .5, len: 2, a: 0, up: -1, under: -1})).concat({x: 2, y: 3.5, len: 2, a: 0, up: -1, under: -1});
+    const level = {...R.place({cols: 10, rows: 5, decks: [], vehicles}, {}), queue: [0, 0, 0, 0, 0, 1], bays: 4, paid: 0};
+    const begin = (...colors) => ({...R.start({...level, colors})});
+    const send = (s, i) => {
+        const n = R.dugOut(level, s, i);
+        assert.ok(R.send(level, s, i) >= 0);
+        return n;
+    };
+    let s = begin(0, 1, 2, 3);
+    assert.deepEqual([2, 1, 0].map(i => send(s, i)), [0, 0, 2]);
+
+    s = begin(0, 1, 2, 3);
+    assert.deepEqual([3, 2, 1, 0].map(i => send(s, i)), [0, 0, 0, 2], 'another vehicle in between');
+
+    s = begin(0, 1, 2, 0);
+    assert.deepEqual([2, 1, 0].map(i => send(s, i)), [0, 0, 0], 'a match was free all along');
+
+    s = begin(1, 0, 2, 3);
+    assert.deepEqual([2, 1].map(i => send(s, i)), [0, 1], 'only one in the way');
+
+    s = begin(0, 1, 2, 3);
+    send(s, 2);
+    s = R.copy(s);
+    R.noteValet(level, s, 1);
+    const open = R.place(level, {1: [5, 2]});
+    assert.equal(R.blocker(open, s, 0), -1);
+    assert.equal(R.dugOut(open, s, 0), 2, 'one sent, one moved');
+
+    s = begin(0, 0, 2, 3);
+    assert.deepEqual([2, 1].map(i => send(s, i)), [0, 1]);
+    assert.equal(s.q, 4);
+    assert.equal(send(s, 0), 0, 'a new rider at the front, and the match is free');
+});
+
 test('a deck in use blocks the way under it, but not the way out from under it', () => {
     // A 3 x 3 deck in the top right corner of an empty lot, with one car on it. Directions: 0 right, 2 down, 4 left, 6 up.
     const free = (v, sent = 0) => {

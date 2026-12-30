@@ -40,6 +40,7 @@
 // All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
+    const HOLE = 2;                    // vehicles to clear out of the way of one that is needed, for Make a hole
     const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
@@ -53,6 +54,7 @@
         ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
         ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
+        ['hole', 'Make a hole', `With no match free, clear ${HOLE} vehicles to reach one`, 40],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
         ['last', 'Delayed gratification', 'Before clearing a deck, send every other vehicle that can leave', 40],
         ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
@@ -999,7 +1001,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             setPick('');
         const log = [], base = s.aside?.base, up = level.vehicles[i].up,
             mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length,
-            waited = R.decksOnly(level, s);
+            waited = R.decksOnly(level, s), dug = R.dugOut(level, s, i);      // for every move, even an airlift: it also notes what is in the way
         if (!lift && R.isEarly(level, s, i))
             s.early = (s.early || 0) + 1;
         const bay = R.send(level, s, i, log, lift);
@@ -1012,6 +1014,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (mates > 1)
             feat('triple');
         convoy(log);
+        if (!lift && dug >= HOLE)
+            feat('hole');
         if (waited || R.decksOnly(level, s))            // before the move counts too: a valet move can leave only the decks
             feat('last');
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
@@ -1109,6 +1113,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         const v = level.vehicles[i], from = home(v);
         pay('valet');
+        R.noteValet(level, s, i);
         at[i] = turned ? R.turnBack(level, spot.to) : spot.to;
         arrange();
         setPick('');
@@ -1142,6 +1147,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const a = first, was = [s.colors[a], s.colors[i]];
         pay('swap');
         [s.colors[a], s.colors[i]] = [was[1], was[0]];
+        s.dig = null;
         setPick('');
         hud();
         store();
@@ -1230,6 +1236,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         pay('shuffle');
         const old = s.colors;
         s = t;
+        s.dig = null;
         render();
         store();
         repaint(old);

@@ -215,6 +215,7 @@ const checks = {
         const tab = await open({n: 11, used: others});
         await use(tab, 'valet');
         assert.equal(await coins(tab), 500 - 20);
+        assert.equal((await saved(tab)).game.s.dig.moved.length, 1);     // it counts toward Make a hole
         await reload(tab);
         await tab.click('#achs');
         assert.match(await tab.textContent('#ach'), /Use all 6 power-ups \(5 so far\)/);
@@ -539,6 +540,62 @@ const checks = {
         return tab;
     },
 
+    async 'Make a hole comes with sending the match, and not after a color swap'() {
+        const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1, leap: 1};
+        // Random play finds a match dug out from behind two others. Send all but that one, and return it, with a pair to swap.
+        const dig = async tab => {
+            const found = await tab.evaluate(KEY => {
+                const {name, n} = JSON.parse(localStorage.getItem(KEY)), level = Rules.makeLevel(n, Rules.seedOf(name), 5), r = Rules.rng(1);
+                for (let k = 0; k < 20000; k++) {
+                    const s = Rules.start(level), path = [];
+                    while (!Rules.stuck(level, s)) {
+                        const free = Rules.freeList(level, s), i = free[Math.floor(r() * free.length)];
+                        if (i === undefined)
+                            break;
+                        const hit = s.colors[i] === level.queue[s.q] && Rules.dugOut(level, s, i) >= 2;
+                        if (hit) {
+                            path.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+                            return {i, sent: path.length};
+                        }
+                        Rules.dugOut(level, s, i);
+                        Rules.send(level, s, i);
+                        path.push(i);
+                    }
+                }
+            }, KEY);
+            assert.ok(found, 'this level has a match to dig out');
+            assert.equal((await saved(tab)).game.s.feats.hole, undefined);
+            return found.i;
+        };
+        const start = () => open({n: 5, name: 'Lake Hotel', ach});
+        const tab = await start(), i = await dig(tab);
+        await reload(tab);                                      // what was cleared is saved with the game
+        await click(tab, `.veh[data-i="${i}"]`);
+        assert.equal((await saved(tab)).game.s.feats.hole, 1);
+        assert.match(await said(tab), /Make a hole! Now win/);
+
+        const swapped = await start(), j = await dig(swapped);
+        await reload(swapped);
+        await swapped.click('#swap');
+        const pair = await swapped.evaluate(j => {              // two others, so that the match keeps its color
+            const {s} = JSON.parse(localStorage.getItem('loading-zone-1')).game, level = Rules.makeLevel(5, Rules.seedOf('Lake Hotel'), 5), V = level.vehicles;
+            const open = V.map((_, k) => k).filter(k => k !== j && !s.out[k] && (V[k].under < 0 || !Rules.deckBusy(level, s, V[k].under)));
+            for (const a of open)
+                for (const b of open)
+                    if (V[a].len === V[b].len && s.colors[a] !== s.colors[b])
+                        return [a, b];
+        }, j);
+        for (const k of pair)
+            await click(swapped, `.veh[data-i="${k}"]`);
+        await swapped.waitForTimeout(REPAINT);
+        await click(swapped, `.veh[data-i="${j}"]`);
+        const {s} = (await saved(swapped)).game;
+        assert.deepEqual([s.out[j], s.feats.hole], [1, undefined]);
+        assert.deepEqual([...tab.errors, ...swapped.errors], []);
+        await swapped.context().close();
+        return tab;
+    },
+
     async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
         const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1}, NAME = /Leap of faith/;
         const start = () => open({n: 4, name: 'Cogswell Theater', coins: 100, ach});
@@ -604,7 +661,7 @@ const checks = {
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 15/);
+            assert.match(await tab.textContent('#achn'), /^0 of 16/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
@@ -805,7 +862,7 @@ const checks = {
         await rush(jam, 'jam');
         await jam.waitForSelector('#sr', {timeout: END_WAIT});
         await jam.click('#achs');
-        assert.equal(await jam.locator('#ach li').count(), 15);
+        assert.equal(await jam.locator('#ach li').count(), 16);
         await jam.click('#ak');
         assert.ok(await jam.isVisible('#sr'));
         assert.deepEqual(jam.errors, []);

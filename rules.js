@@ -160,6 +160,7 @@
 // to use. The level.paid after them cost coins, which is up to the caller: here they only fill last.
 // s.aside is the group in the waiting area: {c: color, n: people left, from: first of them in the queue, base: where the group began}, or null.
 // s.early counts the vehicles called early by choice (see isEarly), and s.feats marks achievements that will pay if the level is won.
+// s.dig is what digging returns, or null before the first move.
     function start(level) {
         return {
             out: level.vehicles.map(() => 0),
@@ -168,6 +169,7 @@
             q: 0,
             aside: null,
             early: 0,
+            dig: null,
             feats: {}
         };
     }
@@ -179,6 +181,7 @@
         q: s.q,
         aside: s.aside ? {...s.aside} : null,
         early: s.early || 0,
+        dig: s.dig || null,                            // never changed in place, so copies can share it
         feats: {...s.feats}
     });
     const blocker = (level, s, i) => {
@@ -207,6 +210,39 @@
         const room = s.bays.slice(0, level.bays).filter(b => !b).length,
             match = freeList(level, s).filter(i => s.colors[i] === level.queue[s.q]);
         return room === 1 && match.length > 0 && match.every(i => level.vehicles[i].under === d);
+    }
+
+// Everything that has to go before vehicle i can: its blockers, their blockers, and so on.
+    function inWay(level, s, i, found = new Set()) {
+        for (const j of level.blockers[i])
+            if (!s.out[j] && !found.has(j)) {
+                found.add(j);
+                inWay(level, s, j, found);
+            }
+        return [...found];
+    }
+
+// What stood in the way of each match when this rider came to the front: {q, way: {vehicle: what was in its way}, moved: by a valet}.
+// way is empty if a match was free, because then there was no need to dig. Call it before every send and valet move, and set
+// s.dig to null when colors change.
+    function digging(level, s) {
+        if (s.dig?.q !== s.q) {
+            const match = level.vehicles.map((_, i) => i).filter(i => !s.out[i] && s.colors[i] === level.queue[s.q]),
+                stuck = match.every(i => blocker(level, s, i) >= 0);
+            s.dig = {q: s.q, way: stuck ? Object.fromEntries(match.map(i => [i, inWay(level, s, i)])) : {}, moved: []};
+        }
+        return s.dig;
+    }
+
+    function noteValet(level, s, i) {
+        const dig = digging(level, s);
+        s.dig = {...dig, moved: [...dig.moved, i]};
+    }
+
+// How many vehicles were cleared out of the way of vehicle i while the front of the line waited for it. Call it before sending i.
+    function dugOut(level, s, i) {
+        const {way, moved} = digging(level, s);
+        return (way[i] || []).filter(j => s.out[j] || moved.includes(j)).length;
     }
 
 // ---------- valet ----------
@@ -705,6 +741,8 @@
         decksOnly,
         isEarly,
         isRescue,
+        noteValet,
+        dugOut,
         place,
         turn,
         turnBack,
