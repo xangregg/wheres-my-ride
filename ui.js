@@ -1850,6 +1850,15 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         svg.querySelector('#party')?.remove();
     }
 
+// The level as it began, behind the box that ends it. Vehicles that a valet moved go back too, or others would be drawn under them.
+    function putBack() {
+        moved = peek = paid = false;
+        uses = {};
+        at = {};
+        arrange();
+        s = R.start(level);
+    }
+
     function win() {
         const n = save.n;
         const isNew = n >= save.max;              // not a replay from an older version of the game
@@ -1891,10 +1900,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const total = rows.reduce((a, r) => a + r[1], 0);
         hud();
         sound('win');
-        moved = false;
-        s = R.start(level);
-        peek = paid = false;
-        uses = {};
+        putBack();
         store();   // a reload starts this level fresh
         try {
             const j = JSON.parse(localStorage.getItem(KEY));
@@ -2187,10 +2193,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             countGame();
         }
         countUses();
-        moved = false;
         only = 'all';
         endParade();
-        s = R.start(level);
+        putBack();
         render();
         store();
         board();

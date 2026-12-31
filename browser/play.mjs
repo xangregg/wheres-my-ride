@@ -808,6 +808,22 @@ const checks = {
         return tab;
     },
 
+    async 'after a game ends, the lot behind the box is as it was when the level began'() {
+        const lot = tab => tab.evaluate(() => [document.querySelector('#scene').classList.contains('peek'),
+            ...[...document.querySelectorAll('.veh')].map(g => [g.dataset.i, ...g._p.slice(0, 3).map(Math.round)].join(' ')).sort()]);
+        const tab = await open({n: 11});
+        const before = await lot(tab);
+        await use(tab, 'valet');
+        await tab.waitForTimeout(REPAINT);
+        await tab.click('#peek');
+        assert.notDeepEqual(await lot(tab), before);
+        await tab.click('#end');
+        await tab.click('#ey');
+        await tab.waitForSelector('#nf');
+        assert.deepEqual(await lot(tab), before);
+        return tab;
+    },
+
     async 'Room to maneuver counts valet moves that let another vehicle out, also on a turned lot'() {
         for (const device of [DESKTOP, {...PHONE, viewport: {width: 390, height: 780}}]) {
             const tab = await open({n: 7, ach: {pair: 1, triple: 1, convoy: 1, early: 1, hole: 1, first: 1, last: 1, leap: 1}}, {device});
