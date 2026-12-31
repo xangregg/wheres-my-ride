@@ -1131,7 +1131,7 @@ const checks = {
         assert.equal(await tab.locator('.fee').count(), 2);
         await rush(tab, 'jam');
         assert.equal(await coins(tab), 200);
-        for (const left of [150, 75]) {              // 50 for the first paid space, 75 for the second
+        for (const left of [140, 55]) {              // 60 for the first paid space, 85 for the second
             const [i, j] = await free();
             const before = await coins(tab);
             await click(tab, veh(i));
@@ -1155,11 +1155,11 @@ const checks = {
     async 'spending the coins for the next space on something else is gridlock'() {
         const tab = await open({n: 11, coins: 60, ach: {pair: 1}});
         await rush(tab, 'jam');
-        await tab.waitForFunction(() => document.querySelector('#say').textContent.includes('The next one costs 50'), null, {timeout: END_WAIT});
+        await tab.waitForFunction(() => document.querySelector('#say').textContent.includes('The next one costs 60'), null, {timeout: END_WAIT});
         assert.ok(await tab.isHidden('#over'));
         await tab.click('#peek');
         await tab.waitForSelector('#sr', {timeout: 3000});
-        assert.match(await tab.textContent('#box'), /The next space costs 50 coins/);
+        assert.match(await tab.textContent('#box'), /The next space costs 60 coins/);
         return tab;
     },
 
@@ -1222,13 +1222,13 @@ const checks = {
         assert.equal((await saved(tab)).game.uses.reverse, 1);
         assert.deepEqual(tab.errors, []);
 
-        const paid = await open({n: 11, coins: 80, ach: {pair: 1}});
+        const paid = await open({n: 11, coins: 90, ach: {pair: 1}});
         await rush(paid, 'jam');
         await click(paid, '#reverse');
         const other = `.veh[data-i="${await paid.locator('.veh.can').first().getAttribute('data-i')}"]`;
         await click(paid, other);
-        assert.match(await said(paid), /Reversing and the space cost 80 coins/);
-        assert.equal(await coins(paid), 80);
+        assert.match(await said(paid), /Reversing and the space cost 90 coins/);
+        assert.equal(await coins(paid), 90);
         await paid.waitForTimeout(600);
         await click(paid, other);
         assert.equal((await saved(paid)).coins, 0);
@@ -1238,13 +1238,13 @@ const checks = {
     },
 
     async 'an airlift to a paid space charges for both'() {
-        const tab = await open({n: 11, coins: 100, ach: {pair: 1}});
+        const tab = await open({n: 11, coins: 110, ach: {pair: 1}});
         await rush(tab, 'jam');
         await tab.click('#lift');
         const i = await tab.locator('.veh.can').first().getAttribute('data-i');
         await click(tab, `.veh[data-i="${i}"]`);
-        assert.match(await said(tab), /cost 100 coins/);
-        assert.equal(await coins(tab), 100);
+        assert.match(await said(tab), /cost 110 coins/);
+        assert.equal(await coins(tab), 110);
         await tab.waitForTimeout(600);
         await click(tab, `.veh[data-i="${i}"]`);
         assert.equal((await saved(tab)).coins, 0);
@@ -1591,7 +1591,7 @@ const checks = {
         await click(park, `.veh[data-i="${free}"]`);
         await park.waitForTimeout(700);                         // a second click counts only after half a second
         await click(park, `.veh[data-i="${free}"]`);
-        assert.equal(await coins(park), 450);
+        assert.equal(await coins(park), 500 - 60);
         await click(park, '#end');
         await click(park, '#ey');
         await park.click('#stats');

@@ -29,7 +29,7 @@
     const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, reverse: 6, valet: 7};
 // Every board has the same spaces. The ones that aren't free cost coins each time a vehicle parks there, and open at a level of their own.
     const SPACES = 6;
-    const SPACE_PRICE = [50, 75];      // coins, for the first paid space and the second
+    const SPACE_PRICE = [60, 85];      // coins, for the first paid space and the second. More than a first Airlift or swap, which take more thought
     const PAID_FROM = 2;               // level
 // Blue and purple differ in lightness as well as hue, so that red-green color-blind players can tell them apart.
 // Name, paint, arrow, and the line around the roof of a van or bus. The lines are see-through white, or black on white, and stand out
