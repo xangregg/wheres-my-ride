@@ -558,6 +558,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 stands(s.aside.from + k, s.aside.from + k - s.aside.base);
         line();
         hud();
+        if (parading)
+            parade(0);             // the phone was turned, say
         queueMicrotask(catchUp);   // once the caller has finished
     }
 
@@ -1636,6 +1638,102 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     const cheer = k => say(`${ACH.find(a => a[0] === k)[1]}! Now win the level.`, 'win');
 
+// ---------- the parade ----------
+// When a level is won, everyone from its line marches around the box in rings, in the order they stood. A hop runs along each ring.
+    const RING_GAP = 27;               // px between rings, and from the box to the first
+    const MARCH_GAP = 21;              // px from one rider to the next, at least
+    const MARCH = 34;                  // px a second
+    const GATHER = 1100;               // ms until the last one is there
+    let parading = null;               // the parade under way, or null
+
+// A point d px along the edge of a rounded box, clockwise from the left end of the top, and the heading there in degrees.
+    function around({x, y, w, h, r}, d) {
+        const wide = w - 2 * r;
+        const high = h - 2 * r;
+        const bend = Math.PI * r / 2;
+        const sides = [[wide, x + r, y, 0], [high, x + w, y + r, 90], [wide, x + w - r, y + h, 180], [high, x, y + h - r, 270]];
+        for (const [len, sx, sy, a] of sides) {
+            const c = Math.cos(a * Math.PI / 180);
+            const n = Math.sin(a * Math.PI / 180);
+            if (d < len)
+                return [sx + c * d, sy + n * d, a];
+            d -= len;
+            if (d < bend) {
+                const t = d / r;
+                const along = len + r * Math.sin(t);
+                const inward = r * (1 - Math.cos(t));
+                return [sx + c * along - n * inward, sy + n * along + c * inward, a + t * 180 / Math.PI];
+            }
+            d -= bend;
+        }
+        return [x + r, y, 0];
+    }
+
+// As many rings around the box as everyone needs, and how many riders are in each.
+    function rings(count) {
+        const box = $('box').getBoundingClientRect();
+        const m = svg.getScreenCTM();
+        const list = [];
+        let room = 0;
+        while (room < count) {
+            const out = RING_GAP * (list.length + 1);
+            const w = box.width / m.a + 2 * out;
+            const h = box.height / m.d + 2 * out;
+            const r = 14 + out;
+            const long = 2 * (w + h) - (8 - 2 * Math.PI) * r;
+            list.push({x: (box.left - m.e) / m.a - out, y: (box.top - m.f) / m.d - out, w, h, r, long});
+            room += Math.floor(long / MARCH_GAP);
+        }
+        const all = list.reduce((a, o) => a + o.long, 0);
+        let left = count;
+        list.forEach((o, k) => {
+            o.n = k === list.length - 1 ? left : Math.min(left, Math.round(count * o.long / all));
+            left -= o.n;
+        });
+        return list;
+    }
+
+    function parade(gather = GATHER) {
+        const me = parading = {};
+        const list = rings(level.queue.length);
+        svg.classList.add('won');
+        svg.querySelector('#party')?.remove();
+        svg.querySelector('#walk').insertAdjacentHTML('afterend', `<g id="party" aria-hidden="true">${level.queue.map((_, q) => `<g><circle cx="1.5" cy="3" r="10" fill="#0003"/><g>${person(q)}</g></g>`).join('')}</g>`);
+        const riders = [...svg.querySelectorAll('#party > g')];
+        const t0 = performance.now();
+        const show = t => {
+            let q = 0;
+            list.forEach((o, k) => {
+                const way = k % 2 ? -1 : 1;           // every other ring goes the other way
+                for (let i = 0; i < o.n; i++, q++) {
+                    const d = (i / o.n * o.long + way * t / 1000 * MARCH) % o.long;
+                    const [x, y, a] = around(o, d < 0 ? d + o.long : d);
+                    const here = gather ? Math.min(1, Math.max(0, (t - q / riders.length * gather * .7) / (gather * .3))) : 1;
+                    const hop = .3 * Math.max(0, Math.sin(t / 420 - way * i * .22)) ** 8;
+                    riders[q].setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(.85 * here * (2 - here) * (1 + hop)).toFixed(3)})`);
+                    riders[q].lastChild.setAttribute('transform', `rotate(${(way > 0 ? a : a + 180).toFixed(0)})`);
+                }
+            });
+        };
+        if (calm.matches)
+            return show(gather);
+        const step = t => {
+            if (parading !== me || !me.riders[0].isConnected)
+                return;
+            show(Math.max(0, t - t0));
+            requestAnimationFrame(step);
+        };
+        me.riders = riders;
+        show(0);
+        requestAnimationFrame(step);
+    }
+
+    function endParade() {
+        parading = null;
+        svg.classList.remove('won');
+        svg.querySelector('#party')?.remove();
+    }
+
     function win() {
         const n = save.n;
         const isNew = n >= save.max;              // not a replay from an older version of the game
@@ -1692,6 +1790,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('restart').disabled = true;
         show(`<h2 id="bt">Line cleared!</h2>${rows.map(([t, c]) => `<p><span>${t}</span><b class="price">+${c}<i class="coin"></i></b></p>`).join('')}${rows.length > 1 ? `<p class="t"><span>Coins earned</span><b class="price">+${total}<i class="coin"></i></b></p>` : ''}<button class="big" id="go">Level ${next}</button>`);
         settleIn();
+        parade();
         $('go').onclick = () => load(next);
     }
 
@@ -1974,6 +2073,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         countUses();
         moved = false;
         only = 'all';
+        endParade();
         s = R.start(level);
         render();
         store();
@@ -2000,6 +2100,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     function load(n, game) {
+        endParade();
         save.n = n;
         level = flat = R.makeLevel(n, R.seedOf(save.name), MODES[save.mode][1], SPACES - MODES[save.mode][1]);
         moved = paid = peek = false;
@@ -2369,5 +2470,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     addEventListener('resize', () => {
         if ($('box').classList.contains('jam'))
             aboveLot();
+        if (parading)
+            parade(0);
     });
 }

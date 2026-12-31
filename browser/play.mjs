@@ -686,6 +686,58 @@ const checks = {
         return tab;
     },
 
+    async 'everyone from the level parades around the box after a win, until the next level or the end of the game'() {
+        const party = tab => tab.evaluate(() => [...document.querySelectorAll('#party > g')].map(g => g.getAttribute('transform')));
+        const won = async device => {
+            const tab = await open({n: 1}, {device});
+            await rush(tab, 'win');
+            await tab.waitForSelector('#go', {timeout: END_WAIT});
+            await tab.waitForTimeout(1500);                     // until all are there
+            return tab;
+        };
+        const tab = await won();
+        const [wanted, shown] = await tab.evaluate(() => {
+            const level = Rules.makeLevel(1, 0, 5);
+            const fills = [...document.querySelectorAll('#party > g')].map(g => g.querySelectorAll('g > circle')[1].getAttribute('fill'));
+            return [level.queue.map((c, q) => level.queue.indexOf(c)), fills.map(f => fills.indexOf(f))];
+        });
+        assert.deepEqual(shown, wanted, 'the same colors in the same order');
+        const before = await party(tab);
+        assert.ok(before.every(t => /scale\((0\.8|0\.9|1)/.test(t)), 'all in sight');
+        const clear = await tab.evaluate(() => {
+            const box = document.querySelector('#box').getBoundingClientRect();
+            return [...document.querySelectorAll('#party > g')].every(g => {
+                const r = g.getBoundingClientRect();
+                return r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom;
+            });
+        });
+        assert.ok(clear, 'no one is behind the box');
+        await tab.waitForTimeout(300);
+        assert.notDeepEqual(await party(tab), before, 'they move');
+        await tab.click('#go');
+        assert.equal((await party(tab)).length, 0);
+        assert.ok(await tab.isVisible('#cars .veh'));
+
+        const phone = await won(PHONE);
+        await phone.setViewportSize({width: 664, height: 390});       // turning it draws the board again
+        await phone.waitForTimeout(300);
+        assert.equal((await party(phone)).length, wanted.length);
+        assert.ok(!await phone.isVisible('#cars .veh'), 'the lot stays empty');
+        await click(phone, '#end');
+        await click(phone, '#ey');
+        assert.equal((await party(phone)).length, 0);
+
+        const still = await won({...DESKTOP, reducedMotion: 'reduce'});
+        const there = await party(still);
+        await still.waitForTimeout(300);
+        assert.deepEqual(await party(still), there, 'no motion when less is preferred');
+        assert.equal(there.length, wanted.length);
+        assert.deepEqual([...tab.errors, ...phone.errors, ...still.errors], []);
+        await phone.context().close();
+        await still.context().close();
+        return tab;
+    },
+
     async 'Leap of faith is announced when the deck lifts, pays on a win, and needs no Peek or restart'() {
         const ach = {pair: 1, triple: 1, convoy: 1, early: 1, first: 1, last: 1};
         const NAME = /Leap of faith/;
