@@ -579,7 +579,7 @@ const checks = {
     },
 
     async 'the less a level cost, the livelier the parade, from level 4'() {
-        // The biggest a rider gets while jumping, the vehicles driving laps, and whether the box says so.
+        // Whether everyone jumps together, how high the hops are, whether the box says so, and whether they march.
         const party = async (n, spent, device = DESKTOP) => {
             const tab = await open({n, coins: 100}, {device});
             await tab.evaluate(([KEY, spent]) => {
@@ -588,27 +588,37 @@ const checks = {
                 localStorage.setItem(KEY, JSON.stringify(save));
             }, [KEY, spent]);
             await reload(tab);
+            await tab.evaluate(() => {
+                window.sizes = [];                  // the smallest and the biggest rider in each frame
+                const look = () => {
+                    const all = [...document.querySelectorAll('#party > g')].map(g => +g.getAttribute('transform').match(/scale\((.*)\)/)[1]);
+                    if (all.length)
+                        window.sizes.push([Math.min(...all), Math.max(...all)]);
+                    requestAnimationFrame(look);
+                };
+                look();
+            });
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
-            await tab.waitForTimeout(1500);
-            const [size, laps, said] = await tab.evaluate(() => [
-                Math.max(...[...document.querySelectorAll('#party > g')].map(g => +g.getAttribute('transform').match(/scale\((.*)\)/)[1])),
-                document.querySelectorAll('#laps > g').length,
-                document.querySelector('#box').textContent.includes('No coins spent')
-            ]);
-            const where = () => tab.evaluate(() => document.querySelector('#laps > g')?.getAttribute('transform'));
+            await tab.waitForTimeout(3500);
+            const where = () => tab.evaluate(() => document.querySelector('#party > g').getAttribute('transform').split(')')[0]);
             const before = await where();
             await tab.waitForTimeout(200);
-            const moves = await where() !== before;
+            const marches = await where() !== before;
+            const [together, high, said] = await tab.evaluate(() => [
+                window.sizes.some(([least]) => least > 1),
+                window.sizes.at(-1)[1] > 1.15,
+                document.querySelector('#box').textContent.includes('No coins spent')
+            ]);
             await tab.click('#go');
-            assert.equal(await tab.locator('#party, #laps').count(), 0);
+            assert.equal(await tab.locator('#party').count(), 0);
             assert.deepEqual(tab.errors, []);
             await tab.context().close();
-            return [size > 1.15, laps, said, moves];
+            return [together, high, said, marches];
         };
         assert.deepEqual(await Promise.all([party(4, 0), party(4, 50), party(4, 51), party(3, 0)]),
-            [[true, 6, true, true], [true, 0, false, false], [false, 0, false, false], [false, 0, false, false]]);
-        assert.deepEqual((await party(4, 0, {...DESKTOP, reducedMotion: 'reduce'})).slice(1), [6, true, false], 'it stands still for less motion');
+            [[true, true, true, true], [false, true, false, true], [false, false, false, true], [false, false, false, true]]);
+        assert.deepEqual(await party(4, 0, {...DESKTOP, reducedMotion: 'reduce'}), [false, false, true, false], 'it stands still for less motion');
         return open();
     },
 
@@ -946,10 +956,29 @@ const checks = {
         const tab = await won();
         const [wanted, shown] = await tab.evaluate(() => {
             const level = Rules.makeLevel(1, 0, 5);
+            const s = Rules.start(level);
+            const log = [];
+            Rules.solve(level, s).moves.forEach(i => Rules.send(level, s, i, log));
+            const colors = log.filter(l => l.t === 'leave').flatMap(l => Array(Rules.SEATS[level.vehicles[l.v].len]).fill(level.colors[l.v]));
             const fills = [...document.querySelectorAll('#party > g')].map(g => g.querySelectorAll('g > circle')[1].getAttribute('fill'));
-            return [level.queue.map((c, q) => level.queue.indexOf(c)), fills.map(f => fills.indexOf(f))];
+            return [colors.map(c => colors.indexOf(c)), fills.map(f => fills.indexOf(f))];
         });
-        assert.deepEqual(shown, wanted, 'the same colors in the same order');
+        assert.deepEqual(shown, wanted, 'by vehicle, in the order they left');
+
+        const half = await open({n: 1});
+        const send = (from, to) => half.evaluate(([from, to]) => {
+            const level = Rules.makeLevel(1, 0, 5);
+            Rules.solve(level, Rules.start(level)).moves.slice(from, to).forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+        }, [from, to]);
+        await send(0, 6);
+        await reload(half);
+        assert.ok((await saved(half)).game.s.left.length > 0);
+        await send(6);
+        await half.waitForSelector('#go', {timeout: END_WAIT});
+        const fills = await half.evaluate(() => [...document.querySelectorAll('#party > g')].map(g => g.querySelectorAll('g > circle')[1].getAttribute('fill')));
+        assert.deepEqual(fills.map(f => fills.indexOf(f)), wanted, 'also after a reload');
+        assert.deepEqual(half.errors, []);
+        await half.context().close();
         const before = await party(tab);
         assert.ok(before.every(t => /scale\((0\.8|0\.9|1)/.test(t)), 'all in sight');
         const clear = await tab.evaluate(() => {

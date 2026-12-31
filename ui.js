@@ -1268,7 +1268,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             feat('pair');
         if (mates > 1)
             feat('triple');
-        convoy(log);
+        departed(log);
         if (s.early >= EARLY_CALLS)
             feat('early');
         if (!aid && dug >= HOLE)
@@ -1290,8 +1290,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         store();
     }
 
-    function convoy(log) {
-        if (log.filter(l => l.t === 'leave').length >= CONVOY)
+    function departed(log) {
+        const gone = log.filter(l => l.t === 'leave').map(l => l.v);
+        s.left = [...s.left ?? [], ...gone];         // in order, for the parade
+        if (gone.length >= CONVOY)
             feat('convoy');
     }
 
@@ -1498,7 +1500,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const c = COLORS[level.queue[s.q]][0];
         const n = R.setAside(level, s, log);
         const base = log[0].from;
-        convoy(log);
+        departed(log);
         if (n >= GROUP)
             feat('aside');
         for (const l of log)
@@ -1523,6 +1525,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         pay('shuffle');
         const old = s.colors;
         t.feats = s.feats;                           // paying can earn one, and t was made before that
+        t.left = s.left;
         s = t;
         s.dig = null;
         render();
@@ -1757,20 +1760,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const cheer = (k, isNew = true) => say(`${ACH.find(a => a[0] === k)[1]}!${isNew && !save.ach[k] ? ' Now win the level.' : ''}`, 'win');
 
 // ---------- the parade ----------
-// When a level is won, everyone from its line marches around the box in rings, in the order they stood. A hop runs along each ring.
-// The less was spent on the level, the livelier: they jump higher, and if nothing was, some of its vehicles drive laps inside the rings.
+// When a level is won, everyone from its line marches around the box in rings, with those who
+// shared a ride together, in the order the vehicles left. A hop runs along each ring.
+// The less was spent on the level, the livelier: the hops are higher, and if nothing was, everyone jumps together before they march.
     const RING_GAP = 27;               // px between rings, and from the box to the first
     const MARCH_GAP = 21;              // px from one rider to the next, at least
     const MARCH = 34;                  // px a second
     const GATHER = 1100;               // ms until the last one is there
     const THRIFTY = 50;                // coins spent on a level, at most, for the higher jumps: about one power-up
-    const LANE_OUT = 24;               // px from the box to the middle of the vehicles' lane
-    const LANE_ROOM = 34;              // px that the lane pushes the rings out
-    const LANE_BEND = 64;              // px, the radius of its corners. Tighter looks wrong for a bus
-    const LAPPERS = 6;                 // vehicles
-    const LAP = 80;                    // px a second
+    const JUMPS = 2;                   // by everyone together
+    const JUMP = 520;                  // ms for one
     let parading = null;               // the parade under way, or null
-    let joy = 0;                       // how lively it is: 0, 1 (jumps) or 2 (and vehicles)
+    let parties = [];                  // who rode in each vehicle, as places in the line, in the order the vehicles left
+    let joy = 0;                       // how lively it is: 0, 1 (higher hops) or 2 (and jumps together)
 
 // A point d px along the edge of a rounded box, clockwise from the left end of the top, and the heading there in degrees.
     function around({x, y, w, h, r}, d) {
@@ -1795,85 +1797,72 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return [x + r, y, 0];
     }
 
-// The path that stays out px away from the box, with corners of radius r.
-    function ring(out, r = 14 + out) {
-        const box = $('box').getBoundingClientRect();
-        const m = svg.getScreenCTM();
-        const w = box.width / m.a + 2 * out;
-        const h = box.height / m.d + 2 * out;
-        return {x: (box.left - m.e) / m.a - out, y: (box.top - m.f) / m.d - out, w, h, r, long: 2 * (w + h) - (8 - 2 * Math.PI) * r};
+// Everyone by vehicle. Who sat where isn't recorded, so the first of a color in line go with the first vehicle of that color.
+    function lineUp() {
+        const left = s.left ?? [];                // a game saved before this was recorded may lack some: those go first
+        const order = [...level.vehicles.map((_, i) => i).filter(i => !left.includes(i)), ...left];
+        const waiting = COLORS.map((_, c) => level.queue.map((_, q) => q).filter(q => level.queue[q] === c));
+        return order.map(i => waiting[s.colors[i]].splice(0, R.SEATS[level.vehicles[i].len]));
     }
 
-// As many rings around the box as everyone needs, and how many riders are in each.
-    function rings(count) {
+// As many rings around the box as everyone needs, and how many riders are in each. No party is split between two.
+    function rings() {
+        const count = level.queue.length;
+        const box = $('box').getBoundingClientRect();
+        const m = svg.getScreenCTM();
         const list = [];
         let room = 0;
         while (room < count) {
-            const o = ring(RING_GAP * (list.length + 1) + (joy > 1 ? LANE_ROOM : 0));
-            list.push(o);
-            room += Math.floor(o.long / MARCH_GAP);
+            const out = RING_GAP * (list.length + 1);
+            const w = box.width / m.a + 2 * out;
+            const h = box.height / m.d + 2 * out;
+            const r = 14 + out;
+            const long = 2 * (w + h) - (8 - 2 * Math.PI) * r;
+            list.push({x: (box.left - m.e) / m.a - out, y: (box.top - m.f) / m.d - out, w, h, r, long});
+            room += Math.floor(long / MARCH_GAP);
         }
         const all = list.reduce((a, o) => a + o.long, 0);
-        let left = count;
-        list.forEach((o, k) => {
-            o.n = k === list.length - 1 ? left : Math.min(left, Math.round(count * o.long / all));
-            left -= o.n;
-        });
-        return list;
-    }
-
-// Which of the level's vehicles drive laps: every size by turns, and as many colors as possible.
-    function lappers() {
-        const list = [];
-        const colors = new Set();
-        for (let k = 0; k < LAPPERS; k++) {
-            const left = level.vehicles.map((_, i) => i).filter(i => !list.includes(i));
-            const size = [3, 2, 2.5][k % 3];
-            const fresh = left.filter(i => !colors.has(s.colors[i]));
-            const i = fresh.find(i => level.vehicles[i].len === size) ?? fresh[0] ?? left.find(i => level.vehicles[i].len === size) ?? left[0];
-            if (i === undefined)
-                break;
-            list.push(i);
-            colors.add(s.colors[i]);
+        let k = 0;
+        let end = list[0].long / all * count;     // how many should be in the rings up to this one
+        let before = 0;
+        for (const o of list)
+            o.n = 0;
+        for (const {length} of parties) {
+            while (k < list.length - 1 && before + length / 2 > end)
+                end += list[++k].long / all * count;
+            list[k].n += length;
+            before += length;
         }
         return list;
     }
 
     function parade(gather = GATHER) {
         const me = parading = {};
-        const list = rings(level.queue.length);
+        const list = rings();
         svg.classList.add('won');
-        svg.querySelectorAll('#party, #laps').forEach(g => g.remove());
-        svg.querySelector('#walk').insertAdjacentHTML('afterend', `<g id="party" aria-hidden="true">${level.queue.map((_, q) => `<g><circle cx="1.5" cy="3" r="10" fill="#0003"/><g>${person(q)}</g></g>`).join('')}</g>`);
+        svg.querySelector('#party')?.remove();
+        svg.querySelector('#walk').insertAdjacentHTML('afterend', `<g id="party" aria-hidden="true">${parties.flat().map(q => `<g><circle cx="1.5" cy="3" r="10" fill="#0003"/><g>${person(q)}</g></g>`).join('')}</g>`);
         const riders = [...svg.querySelectorAll('#party > g')];
-        const lap = ring(LANE_OUT, LANE_BEND);
-        const cars = joy > 1 ? lappers() : [];
-        svg.querySelector('#walk').insertAdjacentHTML('afterend', `<g id="laps" aria-hidden="true">${cars.map(i => vehicle(i).replace(/^<g [^>]*>/, '<g>')).join('')}</g>`);     // not as .veh, which can be sent
-        const laps = [...svg.querySelectorAll('#laps > g')];
-        const jump = joy ? .45 : .3;
+        const height = joy ? .45 : .3;
+        const ready = joy > 1 && gather ? gather + JUMPS * JUMP : 0;       // ms until they march; the others march from the start
         const t0 = performance.now();
         const show = t => {
+            const m = Math.max(0, t - ready);
+            const together = t > gather && t < ready ? .4 * Math.sin((t - gather) % JUMP / JUMP * Math.PI) : 0;
+            svg.querySelector('#party').classList.toggle('stand', t < ready);
             let q = 0;
             list.forEach((o, k) => {
                 const way = k % 2 ? -1 : 1;           // every other ring goes the other way
                 for (let i = 0; i < o.n; i++, q++) {
-                    const d = (i / o.n * o.long + way * t / 1000 * MARCH) % o.long;
+                    const d = (i / o.n * o.long + way * m / 1000 * MARCH) % o.long;
                     const [x, y, a] = around(o, d < 0 ? d + o.long : d);
                     const here = gather ? Math.min(1, Math.max(0, (t - q / riders.length * gather * .7) / (gather * .3))) : 1;
-                    const hop = jump * Math.max(0, Math.sin(t / 420 - way * i * .22)) ** (joy ? 6 : 8);
+                    const hop = t < ready ? together : height * Math.max(0, Math.sin(m / 420 - way * i * .22)) ** (joy ? 6 : 8);
                     riders[q].setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(.85 * here * (2 - here) * (1 + hop)).toFixed(3)})`);
                     riders[q].lastChild.setAttribute('transform', `rotate(${(way > 0 ? a : a + 180).toFixed(0)})`);
                     if (joy)                      // seen from above, the shadow shows how high
                         riders[q].firstChild.setAttribute('transform', `translate(${(hop * 7).toFixed(1)} ${(hop * 11).toFixed(1)})`);
                 }
-            });
-            laps.forEach((g, k) => {
-                const d = k / laps.length * lap.long + t / 1000 * LAP;
-                const half = R.HL(level.vehicles[cars[k]].len) * C * .6;       // to the axles, which both follow the lane
-                const [fx, fy] = around(lap, (d + half) % lap.long);
-                const [bx, by] = around(lap, (d - half + lap.long) % lap.long);
-                const here = gather ? Math.min(1, t / gather) : 1;
-                put(g, (fx + bx) / 2, (fy + by) / 2, Math.atan2(fy - by, fx - bx) * 180 / Math.PI, here * (2 - here));
             });
         };
         if (calm.matches)
@@ -1892,7 +1881,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function endParade() {
         parading = null;
         svg.classList.remove('won');
-        svg.querySelectorAll('#party, #laps').forEach(g => g.remove());
+        svg.querySelector('#party')?.remove();
     }
 
 // The level as it began, behind the box that ends it. Vehicles that a valet moved go back too, or others would be drawn under them.
@@ -1947,6 +1936,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const total = rows.reduce((a, r) => a + r[1], 0);
         hud();
         sound('win');
+        parties = lineUp();
         putBack();
         store();   // a reload starts this level fresh
         try {
