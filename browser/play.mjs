@@ -578,6 +578,40 @@ const checks = {
         return tab;
     },
 
+    async 'the less a level cost, the livelier the parade, from level 4'() {
+        // The biggest a rider gets while jumping, the vehicles driving laps, and whether the box says so.
+        const party = async (n, spent, device = DESKTOP) => {
+            const tab = await open({n, coins: 100}, {device});
+            await tab.evaluate(([KEY, spent]) => {
+                const save = JSON.parse(localStorage.getItem(KEY));
+                save.start.coins += spent;
+                localStorage.setItem(KEY, JSON.stringify(save));
+            }, [KEY, spent]);
+            await reload(tab);
+            await rush(tab, 'win');
+            await tab.waitForSelector('#go', {timeout: END_WAIT});
+            await tab.waitForTimeout(1500);
+            const [size, laps, said] = await tab.evaluate(() => [
+                Math.max(...[...document.querySelectorAll('#party > g')].map(g => +g.getAttribute('transform').match(/scale\((.*)\)/)[1])),
+                document.querySelectorAll('#laps > g').length,
+                document.querySelector('#box').textContent.includes('No coins spent')
+            ]);
+            const where = () => tab.evaluate(() => document.querySelector('#laps > g')?.getAttribute('transform'));
+            const before = await where();
+            await tab.waitForTimeout(200);
+            const moves = await where() !== before;
+            await tab.click('#go');
+            assert.equal(await tab.locator('#party, #laps').count(), 0);
+            assert.deepEqual(tab.errors, []);
+            await tab.context().close();
+            return [size > 1.15, laps, said, moves];
+        };
+        assert.deepEqual(await Promise.all([party(4, 0), party(4, 50), party(4, 51), party(3, 0)]),
+            [[true, 6, true, true], [true, 0, false, false], [false, 0, false, false], [false, 0, false, false]]);
+        assert.deepEqual((await party(4, 0, {...DESKTOP, reducedMotion: 'reduce'})).slice(1), [6, true, false], 'it stands still for less motion');
+        return open();
+    },
+
     async 'Convoy counts 4 vehicles leaving on one move, not 3, and pays on the win'() {
         const tab = await open({n: 2, coins: 100, ach: {pair: 1, triple: 1, early: 1}});
         const start = (want, all, on = tab) => on.evaluate(([want, all]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too

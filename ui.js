@@ -1757,11 +1757,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // ---------- the parade ----------
 // When a level is won, everyone from its line marches around the box in rings, in the order they stood. A hop runs along each ring.
+// The less was spent on the level, the livelier: they jump higher, and if nothing was, some of its vehicles drive laps inside the rings.
     const RING_GAP = 27;               // px between rings, and from the box to the first
     const MARCH_GAP = 21;              // px from one rider to the next, at least
     const MARCH = 34;                  // px a second
     const GATHER = 1100;               // ms until the last one is there
+    const THRIFTY = 50;                // coins spent on a level, at most, for the higher jumps: about one power-up
+    const LANE_OUT = 24;               // px from the box to the middle of the vehicles' lane
+    const LANE_ROOM = 34;              // px that the lane pushes the rings out
+    const LANE_BEND = 64;              // px, the radius of its corners. Tighter looks wrong for a bus
+    const LAPPERS = 6;                 // vehicles
+    const LAP = 80;                    // px a second
     let parading = null;               // the parade under way, or null
+    let joy = 0;                       // how lively it is: 0, 1 (jumps) or 2 (and vehicles)
 
 // A point d px along the edge of a rounded box, clockwise from the left end of the top, and the heading there in degrees.
     function around({x, y, w, h, r}, d) {
@@ -1786,20 +1794,23 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return [x + r, y, 0];
     }
 
-// As many rings around the box as everyone needs, and how many riders are in each.
-    function rings(count) {
+// The path that stays out px away from the box, with corners of radius r.
+    function ring(out, r = 14 + out) {
         const box = $('box').getBoundingClientRect();
         const m = svg.getScreenCTM();
+        const w = box.width / m.a + 2 * out;
+        const h = box.height / m.d + 2 * out;
+        return {x: (box.left - m.e) / m.a - out, y: (box.top - m.f) / m.d - out, w, h, r, long: 2 * (w + h) - (8 - 2 * Math.PI) * r};
+    }
+
+// As many rings around the box as everyone needs, and how many riders are in each.
+    function rings(count) {
         const list = [];
         let room = 0;
         while (room < count) {
-            const out = RING_GAP * (list.length + 1);
-            const w = box.width / m.a + 2 * out;
-            const h = box.height / m.d + 2 * out;
-            const r = 14 + out;
-            const long = 2 * (w + h) - (8 - 2 * Math.PI) * r;
-            list.push({x: (box.left - m.e) / m.a - out, y: (box.top - m.f) / m.d - out, w, h, r, long});
-            room += Math.floor(long / MARCH_GAP);
+            const o = ring(RING_GAP * (list.length + 1) + (joy > 1 ? LANE_ROOM : 0));
+            list.push(o);
+            room += Math.floor(o.long / MARCH_GAP);
         }
         const all = list.reduce((a, o) => a + o.long, 0);
         let left = count;
@@ -1810,13 +1821,35 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return list;
     }
 
+// Which of the level's vehicles drive laps: every size by turns, and as many colors as possible.
+    function lappers() {
+        const list = [];
+        const colors = new Set();
+        for (let k = 0; k < LAPPERS; k++) {
+            const left = level.vehicles.map((_, i) => i).filter(i => !list.includes(i));
+            const size = [3, 2, 2.5][k % 3];
+            const fresh = left.filter(i => !colors.has(s.colors[i]));
+            const i = fresh.find(i => level.vehicles[i].len === size) ?? fresh[0] ?? left.find(i => level.vehicles[i].len === size) ?? left[0];
+            if (i === undefined)
+                break;
+            list.push(i);
+            colors.add(s.colors[i]);
+        }
+        return list;
+    }
+
     function parade(gather = GATHER) {
         const me = parading = {};
         const list = rings(level.queue.length);
         svg.classList.add('won');
-        svg.querySelector('#party')?.remove();
+        svg.querySelectorAll('#party, #laps').forEach(g => g.remove());
         svg.querySelector('#walk').insertAdjacentHTML('afterend', `<g id="party" aria-hidden="true">${level.queue.map((_, q) => `<g><circle cx="1.5" cy="3" r="10" fill="#0003"/><g>${person(q)}</g></g>`).join('')}</g>`);
         const riders = [...svg.querySelectorAll('#party > g')];
+        const lap = ring(LANE_OUT, LANE_BEND);
+        const cars = joy > 1 ? lappers() : [];
+        svg.querySelector('#walk').insertAdjacentHTML('afterend', `<g id="laps" aria-hidden="true">${cars.map(i => vehicle(i).replace(/^<g [^>]*>/, '<g>')).join('')}</g>`);     // not as .veh, which can be sent
+        const laps = [...svg.querySelectorAll('#laps > g')];
+        const jump = joy ? .45 : .3;
         const t0 = performance.now();
         const show = t => {
             let q = 0;
@@ -1826,10 +1859,20 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                     const d = (i / o.n * o.long + way * t / 1000 * MARCH) % o.long;
                     const [x, y, a] = around(o, d < 0 ? d + o.long : d);
                     const here = gather ? Math.min(1, Math.max(0, (t - q / riders.length * gather * .7) / (gather * .3))) : 1;
-                    const hop = .3 * Math.max(0, Math.sin(t / 420 - way * i * .22)) ** 8;
+                    const hop = jump * Math.max(0, Math.sin(t / 420 - way * i * .22)) ** (joy ? 6 : 8);
                     riders[q].setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(.85 * here * (2 - here) * (1 + hop)).toFixed(3)})`);
                     riders[q].lastChild.setAttribute('transform', `rotate(${(way > 0 ? a : a + 180).toFixed(0)})`);
+                    if (joy)                      // seen from above, the shadow shows how high
+                        riders[q].firstChild.setAttribute('transform', `translate(${(hop * 7).toFixed(1)} ${(hop * 11).toFixed(1)})`);
                 }
+            });
+            laps.forEach((g, k) => {
+                const d = k / laps.length * lap.long + t / 1000 * LAP;
+                const half = R.HL(level.vehicles[cars[k]].len) * C * .6;       // to the axles, which both follow the lane
+                const [fx, fy] = around(lap, (d + half) % lap.long);
+                const [bx, by] = around(lap, (d - half + lap.long) % lap.long);
+                const here = gather ? Math.min(1, t / gather) : 1;
+                put(g, (fx + bx) / 2, (fy + by) / 2, Math.atan2(fy - by, fx - bx) * 180 / Math.PI, here * (2 - here));
             });
         };
         if (calm.matches)
@@ -1848,7 +1891,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function endParade() {
         parading = null;
         svg.classList.remove('won');
-        svg.querySelector('#party')?.remove();
+        svg.querySelectorAll('#party, #laps').forEach(g => g.remove());
     }
 
 // The level as it began, behind the box that ends it. Vehicles that a valet moved go back too, or others would be drawn under them.
@@ -1864,6 +1907,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const n = save.n;
         const isNew = n >= save.max;              // not a replay from an older version of the game
         const broke = n >= COUNTS_FROM && save.coins < 25;
+        const spent = save.start.coins - save.coins;
+        joy = n < COUNTS_FROM || spent > THRIFTY ? 0 : spent > 0 ? 1 : 2;       // the first levels hardly need any
         const rows = [];
         const add = (t, c) => {
             rows.push([t, c]);
@@ -1911,7 +1956,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         catch { /* fine */ }
         $('restart').disabled = true;
-        show(`<h2 id="bt">Line cleared!</h2>${rows.map(([t, c]) => `<p><span>${t}</span><b class="price">+${c}<i class="coin"></i></b></p>`).join('')}${rows.length > 1 ? `<p class="t"><span>Coins earned</span><b class="price">+${total}<i class="coin"></i></b></p>` : ''}<button class="big" id="go">Level ${next}</button>`);
+        show(`<h2 id="bt">Line cleared!</h2>${joy > 1 ? '<p class="free">No coins spent</p>' : ''}${rows.map(([t, c]) => `<p><span>${t}</span><b class="price">+${c}<i class="coin"></i></b></p>`).join('')}${rows.length > 1 ? `<p class="t"><span>Coins earned</span><b class="price">+${total}<i class="coin"></i></b></p>` : ''}<button class="big" id="go">Level ${next}</button>`);
         settleIn();
         parade();
         $('go').onclick = () => load(next);
