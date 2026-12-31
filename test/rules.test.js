@@ -390,6 +390,39 @@ test('a valet move counts as useful once another vehicle needs the room it made'
     assert.equal(R.madeRoom(R.backwards(lot({1: [6, 5]})), s, 0), 1, 'for backing out');
 });
 
+test('a shuffle finds a way to win whenever trading two colors is enough', () => {
+    const level = R.makeLevel(22, R.seedOf('New Bern Theater'), 4, 2);       // where Xan met a refusal
+    const V = level.vehicles;
+    const FREE = 1;                                  // spaces left, when a player would think of a shuffle
+    let found = 0;
+    for (let g = 0; g < 400; g++) {
+        const r = R.rng(g);
+        const s = R.start(level);
+        while (!R.won(level, s) && !R.stuck(level, s)) {
+            const free = R.freeList(level, s);
+            const match = free.filter(i => s.colors[i] === level.queue[s.q]);
+            if (!match.length && s.bays.slice(0, level.bays).filter(b => !b).length === FREE)
+                break;
+            const choice = match.length ? match : free;
+            R.send(level, s, choice[Math.floor(r() * choice.length)]);
+        }
+        if (R.won(level, s) || R.stuck(level, s))
+            continue;
+        const trades = V.some((v, a) => V.some((w, b) => {
+            if (b <= a || s.out[a] || s.out[b] || v.len !== w.len || s.colors[a] === s.colors[b])
+                return false;
+            const t = R.copy(s);
+            [t.colors[a], t.colors[b]] = [t.colors[b], t.colors[a]];
+            return R.solve(level, t, 1500).moves;
+        }));
+        if (!trades)
+            continue;
+        found++;
+        assert.ok(R.recolor(level, s, r), `game ${g}`);
+    }
+    assert.ok(found > 5, `${found} positions`);
+});
+
 test('a vehicle can back out when nothing is behind it, and only off the open side of a deck', () => {
     let clear = 0;
     let boxed = 0;

@@ -1652,10 +1652,21 @@ const checks = {
             return [all.find(p => can.includes(p.i)), all.find(p => !can.includes(p.i))];
         });
 
+        await tab.evaluate(() => {                             // timed in the page, because this side can lag behind when the computer is busy
+            addEventListener('pointerdown', () => {
+                const t0 = performance.now();
+                new MutationObserver((_, o) => {
+                    if (!document.querySelector('#lane').firstElementChild)
+                        return;
+                    window.took = performance.now() - t0;
+                    o.disconnect();
+                }).observe(document.querySelector('#lane'), {childList: true});
+            }, {capture: true, once: true});
+        });
         await touch('touchStart', free.x, free.y);
-        await tab.waitForTimeout(150);
-        assert.equal(await shown(), '', 'too soon');
-        await tab.waitForTimeout(700);                         // past the browser's own long press, too
+        await tab.waitForTimeout(850);                         // past the browser's own long press, too
+        const took = await tab.evaluate(() => window.took);
+        assert.ok(took > 300, `the path shows after ${took} ms`);
         const first = await shown();
         assert.ok(first);
         await touch('touchMove', (free.x + stuck.x) / 2, (free.y + stuck.y) / 2);

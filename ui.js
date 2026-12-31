@@ -1506,7 +1506,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         const t = R.recolor(level, s, Math.random);
         if (!t)
-            return say('No shuffle would help here, so you weren’t charged.');
+            return say('No shuffle would help, because only vehicles of the same size trade colors. You weren’t charged.');
         setPick('');
         pay('shuffle');
         const old = s.colors;

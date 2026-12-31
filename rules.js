@@ -773,7 +773,7 @@
         const groups = LENS.map(len => level.vehicles.map((_, i) => i).filter(i => !s.out[i] && level.vehicles[i].len === len)).filter(g => g.length > 1);
         if (!groups.length)
             return null;
-        for (let k = 0; k < 80; k++) {
+        for (let k = 0; k < 65; k++) {
             const t = copy(s);
             if (k < 25)
                 for (const ids of groups) {                      // first try mixing everything
@@ -783,7 +783,7 @@
                     });
                 }
             else
-                for (let j = k < 45 ? 6 : k < 65 ? 3 : 1; j > 0; j--) {  // then fewer and fewer swaps
+                for (let j = k < 45 ? 6 : 3; j > 0; j--) {  // then fewer and fewer swaps
                     const g = pick(r, groups);
                     const a = pick(r, g);
                     const b = pick(r, g);
@@ -791,6 +791,15 @@
                 }
             if (t.colors.every((c, i) => c === s.colors[i]))
                 continue;
+            if (solve(level, t, 1500).moves)
+                return t;
+        }
+        const swaps = groups.flatMap(g => g.flatMap((a, k) => g.slice(k + 1).map(b => [a, b])));
+        for (const [a, b] of shuffled(r, swaps)) {                   // at last every single swap, so as not to miss a simple way out
+            if (s.colors[a] === s.colors[b])
+                continue;
+            const t = copy(s);
+            [t.colors[a], t.colors[b]] = [t.colors[b], t.colors[a]];
             if (solve(level, t, 1500).moves)
                 return t;
         }

@@ -75,7 +75,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Sounds are made in `sound.js`, with an engine for each vehicle size, and are off at first | They were plain beeps. Xan plays without sound, but some friends like it. No files to load, so the game still opens straight from `index.html` |
 | Venue names decide the levels | Friends can compare by playing the same venue. The Daily button fills in a name made from the date, so they don't have to agree on one |
 
-Color shuffle always leaves a winnable position. Airlift, reverse, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.
+Color shuffle always leaves a winnable position. It trades colors only within a size, or the seats for a color would no longer match its riders, and it refuses only after trying every single trade. Airlift, reverse, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.
 
 ## How it works
 
