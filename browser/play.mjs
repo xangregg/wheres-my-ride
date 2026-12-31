@@ -1859,6 +1859,9 @@ const checks = {
         assert.equal(loaded, 1);
         await tab.goto(site.url + 'index.html');
         assert.ok(await tab.locator('.veh').count() > 0, 'under its other address too');
+        const {start_url} = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+        await tab.goto(new URL(start_url, site.url).href);
+        assert.ok(await tab.locator('.veh').count() > 0, 'and at the address that the installed game opens');
         return tab;
     },
     async 'an installed game takes a new version whole, or not at all'() {

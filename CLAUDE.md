@@ -101,7 +101,7 @@ A bus swinging out of the lot at an angle may brush a neighbor that is still par
 
 **Levels.** `makeLevel` builds up to 16 candidates and keeps the one closest to the target difficulty and most crowded. Difficulty is how often a careless simulated player loses. Raise `GEN` when generated levels change.
 
-**Offline.** `sw.js` fetches every file each time the page is opened, and uses the new ones only if all of them arrive within 3 seconds; a late set is stored for next time. So a release shows at once, and old and new scripts never mix. Every file the game loads has to be in `FILES`, which `npm test` checks. It is off on `localhost`, where it could serve old code; use `127.0.0.1` to try it. Never rename or delete `sw.js`: browsers that have it would keep the old one. To retire it, publish one that unregisters itself.
+**Offline.** `sw.js` fetches every file each time the page is opened, and uses the new ones only if all of them arrive within 3 seconds; a late set is stored for next time. So a release shows at once, and old and new scripts never mix. Every file the game loads has to be in `FILES`, which `npm test` checks. It is off on `localhost`, where it could serve old code; use `127.0.0.1` to try it. Never rename or delete `sw.js`: browsers that have it would keep the old one. To retire it, publish one that unregisters itself. The installed game opens `./?source=app`, so that Plausible can tell it from the website; plays without a connection are not counted.
 
 **Saves.** `boot` still converts saves from early versions. New fields need a default for saves that lack them.
 
