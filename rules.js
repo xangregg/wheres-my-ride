@@ -227,10 +227,13 @@
     }
 
 // Is sending i now a choice to plan ahead? Only if a match for the front of the line could have gone instead: with no
-// match free, sending another color is forced, and happens to players who never plan.
+// match free, sending another color is forced, and happens to players who never plan. And only while order matters: once
+// everything left in the lot fits in the free spaces, no order can lose.
     function isEarly(level, s, i) {
         const front = level.queue[s.q];
-        return s.colors[i] !== front && freeList(level, s).some(j => s.colors[j] === front);
+        const left = s.out.filter(o => !o).length;
+        const room = s.bays.slice(0, level.bays).filter(b => !b).length;
+        return left > room && s.colors[i] !== front && freeList(level, s).some(j => s.colors[j] === front);
     }
 
 // Did clearing deck d save the day? Call it after the last vehicle has left the deck. One free space is left, and the only

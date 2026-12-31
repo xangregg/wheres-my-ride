@@ -161,29 +161,32 @@ test('a deck can be cleared last with a blocked vehicle still sticking out from 
     assert.ok(partly > 0);
 });
 
-test('a call is early by choice only when a match for the front was free', () => {
+test('a call is early by choice only when a match for the front was free, and order still mattered', () => {
     const GAMES = 10;   // for each level: having no match free is rare, so one game each could miss it
     let forced = 0;
     let chosen = 0;
+    let easy = 0;
     for (let n = 2; n <= 12; n++) {
-        const level = levelFor(n);
         const r = R.rng(n);
         for (let k = 0; k < GAMES; k++) {
+            const level = levelFor(n, 0, k % 2 ? 4 : 8);     // random play hardly ever gets to the last few vehicles with 4 spaces
             const s = R.start(level);
             while (!over(level, s)) {
                 const free = R.freeList(level, s);
                 const match = free.filter(i => s.colors[i] === level.queue[s.q]);
+                const fits = s.out.filter(o => !o).length <= s.bays.slice(0, level.bays).filter(b => !b).length;
                 for (const i of free) {
                     const other = !match.includes(i);
-                    assert.equal(R.isEarly(level, s, i), other && match.length > 0, `level ${n}`);
+                    assert.equal(R.isEarly(level, s, i), other && match.length > 0 && !fits, `level ${n}`);
                     forced += other && !match.length;
-                    chosen += other && match.length > 0;
+                    chosen += other && match.length > 0 && !fits;
+                    easy += other && match.length > 0 && fits;
                 }
                 R.send(level, s, pick(r, free));
             }
         }
     }
-    assert.ok(forced > 0 && chosen > 0);
+    assert.ok(forced > 0 && chosen > 0 && easy > 0, `${forced} forced, ${chosen} chosen, ${easy} easy`);
     assert.equal(R.copy({...R.start(levelFor(2)), early: 2}).early, 2);     // a color swap or shuffle keeps the count
 });
 
