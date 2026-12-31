@@ -336,6 +336,32 @@ const checks = {
         return tab;
     },
 
+    async 'Standing room only takes 12 riders sent to the waiting area at once, and pays after the win'() {
+        const feats = async tab => (await saved(tab)).game?.s.feats?.aside;
+        const few = await open({n: 4, name: 'Hall 115'});
+        await few.click('#hold');
+        assert.match(await said(few), /^11 .* waiting to the side/);
+        assert.equal(await feats(few), undefined);
+        assert.deepEqual(few.errors, []);
+        await few.context().close();
+
+        const tab = await open({n: 4, name: 'Hall 143'});
+        await tab.click('#hold');
+        assert.match(await said(tab), /^12 .* waiting to the side/);
+        assert.match(await tab.textContent('#say'), /Standing room only! Now win the level/);
+        assert.equal(await feats(tab), 1);
+        assert.equal(await coins(tab), 450);
+        await tab.evaluate(() => {
+            const level = Rules.makeLevel(4, Rules.seedOf('Hall 143'), 5);
+            const s = Rules.start(level);
+            Rules.setAside(level, s);
+            Rules.solve(level, s).moves.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+        });
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await tab.textContent('#box'), /Standing room only\+30/);
+        return tab;
+    },
+
     async 'a click outside the achievements closes the list and does nothing else'() {
         const tab = await open({n: 8});
         const open8 = () => tab.isVisible('#ach');
@@ -966,7 +992,7 @@ const checks = {
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 18/);
+            assert.match(await tab.textContent('#achn'), /^0 of 19/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
@@ -1247,7 +1273,7 @@ const checks = {
         await rush(jam, 'jam');
         await jam.waitForSelector('#sr', {timeout: END_WAIT});
         await jam.click('#achs');
-        assert.equal(await jam.locator('#ach li').count(), 18);
+        assert.equal(await jam.locator('#ach li').count(), 19);
         await jam.click('#ak');
         assert.ok(await jam.isVisible('#sr'));
         assert.deepEqual(jam.errors, []);
@@ -1431,7 +1457,7 @@ const checks = {
         const sum = (1000 + ppl).toLocaleString('en-US');
         assert.deepEqual(await table(tab), ['Games 0 2 0', 'Average level – 6.5 –', 'Best level – 11 –', `Riders – ${sum} –`, 'Restarts – 5 –']);
         const shown = await tallies(tab);
-        assert.equal(Object.keys(shown).length, 7 + 1 + 18);
+        assert.equal(Object.keys(shown).length, 7 + 1 + 19);
         assert.deepEqual([shown.Valet, shown.Airlift, shown['Head dispatcher']], ['2', '0', '0']);
 
         await tab.click('#sk');                                 // the form is as it was

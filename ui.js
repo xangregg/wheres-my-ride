@@ -51,6 +51,7 @@
     const HOLE = 2;                    // vehicles to clear out of the way of one that is needed, for Make a hole
     const ROOM = 3;                    // valet moves in one level that made room for another vehicle, for Room to maneuver
     const MIX = 5;                     // different power-ups in one level, for Power trip
+    const GROUP = 12;                  // riders sent to the waiting area at once, for Standing room only. About half of the early levels have that many in a row
     const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
@@ -61,6 +62,7 @@
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
         ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
         ['mix', 'Power trip', `Use ${MIX} different power-ups in one level`, 50],
+        ['aside', 'Standing room only', `Send ${GROUP} riders to the waiting area at once`, 30],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
         ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
         ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
@@ -1496,6 +1498,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const n = R.setAside(level, s, log);
         const base = log[0].from;
         convoy(log);
+        if (n >= GROUP)
+            feat('aside');
         for (const l of log)
             if (l.aside)
                 l.base = base;
