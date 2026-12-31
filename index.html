@@ -78,7 +78,7 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
 .won :is(#cars,#upper,#decks,#line,#more,#area,#aside){display:none}#stage:has(.won) #over{background:#0b1a1012}
 #box:focus{outline:none}#box.early{pointer-events:none}
 #box.jam{width:min(520px,100%);align-self:start;padding:16px 20px}#over:has(.jam){background:#0b1a1033}.jam .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.jam .big{margin:0}.jam .alt{margin:0;padding:6px 8px;line-height:1.2;text-wrap:balance}.jam .alt:last-child:nth-child(odd){grid-column:1/-1}
-@media(min-width:901px){#app:has(#over:not([hidden])) aside>button{opacity:.45;cursor:default}}
+@media(min-width:901px){#app:has(#over:not([hidden])) aside>button{opacity:.45;cursor:default}#app:has(#ach) aside>#achs{opacity:1;cursor:pointer}}
 #box h2{margin:0 0 10px;font-size:28px;line-height:1.05;font-weight:900}.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}#box .head h2{flex:1 0 auto;max-width:100%;margin:0;text-align:left}.tools{display:flex;gap:8px}#share{flex:none;min-width:104px}#box p{margin:4px 0;display:flex;justify-content:space-between;gap:12px;text-align:left}
 #box p.t{border-top:2px solid var(--line);padding-top:8px;margin-top:8px;font-weight:900}
 #box.wide{width:min(540px,100%)}#box.wide:has(#ach){width:min(620px,100%)}#box table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#box th{font-size:14px;color:var(--soft);font-weight:700}

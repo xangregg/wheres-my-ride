@@ -2501,6 +2501,20 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
         }
     });
+// A click outside the list of achievements closes it, and does nothing else. The press has to be outside too, or selecting text
+// in the list and letting go beside it would count.
+    let outside = false;
+    addEventListener('pointerdown', e => {
+        outside = !$('box').contains(e.target);
+    }, true);
+    addEventListener('click', e => {
+        const pressed = outside || !e.detail;        // no detail: from the keyboard
+        if ($('over').hidden || !$('ak') || $('box').contains(e.target) || !pressed)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        $('ak').onclick();
+    }, true);
     $('achs').onclick = () => {
         if (!$('box').dataset.panel || $('over').hidden || save.ended)
             achievements();

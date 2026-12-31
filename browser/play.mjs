@@ -295,6 +295,69 @@ const checks = {
         return tab;
     },
 
+    async 'a click outside the achievements closes the list and does nothing else'() {
+        const tab = await open({n: 8});
+        const open8 = () => tab.isVisible('#ach');
+        const sound = () => tab.getAttribute('#sound', 'aria-pressed');
+        await tab.click('#achs');
+        assert.ok(await open8());
+        await tab.click('#ach li');
+        assert.ok(await open8(), 'not from inside');
+        await tab.click('#achs');
+        assert.ok(!await open8(), 'the button is a toggle');
+        await tab.click('#achs');
+        assert.ok(await open8(), 'and opens it again');
+
+        const before = await sound();
+        await tab.click('#sound');
+        assert.ok(!await open8());
+        assert.equal(await sound(), before, 'the click is used up');
+        await tab.click('#sound');
+        assert.notEqual(await sound(), before);
+
+        await tab.click('#achs');
+        await tab.click('#over', {position: {x: 5, y: 5}});       // the board
+        assert.ok(!await open8());
+        assert.ok(!(await saved(tab)).game?.s.out.some(Boolean), 'no vehicle was sent');
+
+        await tab.click('#achs');                    // dragging out of the box
+        const box = await tab.locator('#ach').boundingBox();
+        await tab.mouse.move(box.x + 20, box.y + 20);
+        await tab.mouse.down();
+        await tab.mouse.move(box.x - 60, box.y + 20);
+        await tab.mouse.up();
+        assert.ok(await open8(), 'selecting text');
+        await tab.focus('#achs');
+        await tab.keyboard.press('Enter');
+        assert.ok(!await open8(), 'from the keyboard');
+
+        await tab.click('#end');                     // a question still needs an answer
+        await tab.click('#over', {position: {x: 5, y: 5}});
+        assert.ok(await tab.isVisible('#ey'));
+        await tab.click('#ey');
+        await tab.click('#achs');                    // between games, it goes back to the high scores
+        await tab.click('#achs');
+        assert.ok(await tab.isVisible('#nf'));
+
+        const jam = await open({n: 11, coins: 40});
+        await rush(jam, 'jam');
+        await jam.waitForSelector('#sr', {timeout: END_WAIT});
+        await jam.click('#achs');
+        await jam.click('#achs');
+        assert.ok(await jam.isVisible('#sr'), 'back to Gridlock');
+
+        const phone = await open({n: 8}, {device: PHONE});
+        await phone.tap('#menu');
+        await phone.tap('#achs');
+        assert.ok(await phone.isVisible('#ach'));
+        await phone.touchscreen.tap(3, 300);
+        assert.ok(!await phone.isVisible('#ach'));
+        assert.deepEqual([...tab.errors, ...jam.errors, ...phone.errors], []);
+        await jam.context().close();
+        await phone.context().close();
+        return tab;
+    },
+
     async 'spending on Peek halfway through a power-up cannot take coins below zero'() {
         let tab;
         for (const id of ['swap', 'lift', 'reverse', 'valet']) {
