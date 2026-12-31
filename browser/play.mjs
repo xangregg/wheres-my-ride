@@ -580,7 +580,7 @@ const checks = {
 
     async 'Convoy counts 4 vehicles leaving on one move, not 3, and pays on the win'() {
         const tab = await open({n: 2, coins: 100, ach: {pair: 1, triple: 1, early: 1}});
-        const start = (want, all) => tab.evaluate(([want, all]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too
+        const start = (want, all, on = tab) => on.evaluate(([want, all]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too
             const level = Rules.makeLevel(2, 0, 5);
             const r = Rules.rng(1);
             for (let k = 0; k < 20000; k++) {
@@ -612,6 +612,25 @@ const checks = {
         assert.equal(await coins(tab), 100);
         await tab.waitForSelector('#go', {timeout: END_WAIT});
         assert.match(await tab.textContent('#box'), /Convoy\+50/);
+
+        // Everything that can happen in a level was earned before: short messages, and no coins.
+        const ach = {pair: 1, triple: 1, convoy: 1, early: 1, hole: 1, room: 1, mix: 1, aside: 1, first: 1, last: 1, leap: 1, both: 1};
+        const again = await open({n: 2, coins: 100, ach});
+        await again.evaluate(() => {
+            window.messages = [];
+            new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(p => window.messages.push(p.textContent)))).observe(document.querySelector('#say'), {childList: true});
+        });
+        assert.ok(await start(4, true, again));
+        await again.waitForSelector('#go', {timeout: END_WAIT});
+        const messages = await again.evaluate(() => window.messages);
+        assert.ok(messages.includes('Convoy!'), messages.join(' | '));
+        assert.deepEqual(messages.filter(m => /Now win|Matching pair/.test(m)), []);
+        const others = messages.filter(m => m !== 'Convoy!');
+        assert.equal(new Set(others).size, others.length, 'the others show once a level');
+        assert.doesNotMatch(await again.textContent('#box'), /Achievement/);
+        assert.equal(await coins(again), 124);
+        assert.deepEqual(again.errors, []);
+        await again.context().close();
         return tab;
     },
 
@@ -635,7 +654,10 @@ const checks = {
                 }
             };
             const path = find(Rules.start(level), []);
-            const feats = () => JSON.parse(localStorage.getItem('loading-zone-1')).game.s.feats ?? {};
+            const feats = () => {                // the ones that are new in this game
+                const save = JSON.parse(localStorage.getItem('loading-zone-1'));
+                return Object.fromEntries(Object.entries(save.game.s.feats ?? {}).filter(([k]) => !save.ach[k]));
+            };
             const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
             path.slice(0, -1).forEach(click);
             const half = feats();                // one deck may be empty by now, but not first
@@ -706,7 +728,7 @@ const checks = {
             return Boolean(path);
         });
         assert.ok(cleared, 'this level has a deck that can be cleared first');
-        assert.deepEqual((await saved(deck)).game.s.feats, {first: 1});
+        assert.equal((await saved(deck)).game.s.feats.first, 1);
         assert.equal(await coins(deck), 100);
         assert.deepEqual(deck.errors, []);
         return tab;

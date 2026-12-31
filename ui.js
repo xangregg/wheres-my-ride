@@ -74,6 +74,7 @@
         ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
+    const ONCE = ['pair', 'all'];      // no message when these happen again: one is too common, and the other stays true
     const $ = id => document.getElementById(id);
     const svg = $('scene');
     const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -1267,6 +1268,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (mates > 1)
             feat('triple');
         convoy(log);
+        if (s.early >= EARLY_CALLS)
+            feat('early');
         if (!aid && dug >= HOLE)
             feat('hole');
         if (roomy)
@@ -1733,21 +1736,24 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         back = null;
     }
 
-// An achievement done in the middle of a level. It pays if the level is won.
+// An achievement done in the middle of a level. It pays if the level is won, once a game. Later ones only get the message:
+// once a level, but every time for a convoy, because each is an event of its own.
     function feat(k) {
-        if (mark(k))
-            cheer(k);
+        const isNew = mark(k);
+        if (isNew || k === 'convoy')
+            cheer(k, isNew);
     }
 
-    function mark(k) {                            // returns whether it is new
+    function mark(k) {                            // returns whether it is new in this level
         s.feats ??= {};                           // a game saved before there were any
-        if (save.ach[k] || s.feats[k])
+        if (s.feats[k] || save.ach[k] && ONCE.includes(k))
             return false;
         s.feats[k] = 1;
         return true;
     }
 
-    const cheer = k => say(`${ACH.find(a => a[0] === k)[1]}! Now win the level.`, 'win');
+// Only one that will pay mentions winning.
+    const cheer = (k, isNew = true) => say(`${ACH.find(a => a[0] === k)[1]}!${isNew && !save.ach[k] ? ' Now win the level.' : ''}`, 'win');
 
 // ---------- the parade ----------
 // When a level is won, everyone from its line marches around the box in rings, in the order they stood. A hop runs along each ring.
@@ -1871,7 +1877,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         save.spoiled = false;
         const met = {
-            early: s.early >= EARLY_CALLS,
+            early: s.early >= EARLY_CALLS,        // also in a game saved before it was one of these
             ...s.feats,
             clean: save.run >= 5,
             bus: save.bus >= 25,
