@@ -21,12 +21,12 @@
             ['Planetarium', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
-    const PRICE = {hold: 50, swap: 50, lift: 50, valet: 20, peek: 20, shuffle: 90};
-    const RISE = {hold: 10, swap: 10, lift: 10, valet: 5};      // coins; each use of one of these adds this to its own price, until the next level
+    const PRICE = {hold: 50, swap: 50, lift: 50, reverse: 30, valet: 20, peek: 20, shuffle: 90};
+    const RISE = {hold: 10, swap: 10, lift: 10, reverse: 10, valet: 5};      // coins; each use of one of these adds this to its own price, until the next level
     const ROLL = 450;                  // ms for a price to turn to its new value
     const POWERS = Object.keys(PRICE);
 // The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
-    const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, valet: 7};
+    const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, reverse: 6, valet: 7};
 // Every board has the same spaces. The ones that aren't free cost coins each time a vehicle parks there, and open at a level of their own.
     const SPACES = 6;
     const SPACE_PRICE = [50, 75];      // coins, for the first paid space and the second
@@ -113,6 +113,7 @@
     let stats = noStats();
     let level;                         // as it is drawn: with valet moves, and turned on some phones
     let flat;                          // as it was made
+    let flipped;                       // as it is drawn, but with every vehicle facing the other way
     let turned = false;
     let s;
     let moved;
@@ -125,7 +126,7 @@
     let vis;
     let shuffling = false;
     let pick = '';
-    let first = -1;                    // choosing vehicles for 'lift', 'swap' or 'valet'; first: the one already picked for a swap or a valet
+    let first = -1;                    // choosing vehicles for 'lift', 'reverse', 'swap' or 'valet'; first: the one already picked for a swap or a valet
     let leapt = -1;                    // the deck that hides a Leap of faith, until it lifts
     let armed = '';                    // the small button that was tapped once and is waiting for a second tap
     let uses = {};                     // how often each power-up was used in this level
@@ -224,6 +225,7 @@
     function arrange() {
         const now = unturned();
         level = turned ? R.turn(now) : now;
+        flipped = turned ? R.turn(R.backwards(now)) : R.backwards(now);
     }
 
     const LX = () => (W() - level.cols * C) / 2;
@@ -663,8 +665,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     const leg = (c, to) => {
         const from = c.d;
-        const len = to - from;
-        return {ms: 160 + len * 1.1, at: k => c.path.pose(from + len * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2))};
+        const drive = (a, b) => ({ms: 160 + (b - a) * 1.1, at: k => c.path.pose(a + (b - a) * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2))});
+        const gear = c.path.gear;                    // where it stops to change from reverse to forward
+        if (!(from < gear && gear < to))
+            return drive(from, to);
+        const one = drive(from, gear);
+        const two = drive(gear, to);
+        const ms = one.ms + SHIFT + two.ms;
+        return {
+            ms, at: k => {
+                const t = k * ms;
+                return t < one.ms + SHIFT ? one.at(Math.min(1, t / one.ms)) : two.at((t - one.ms - SHIFT) / two.ms);
+            }
+        };
     };
 
 // The furthest place to hold: on the road beside or below the lot, clear of the rest of every earlier vehicle's path.
@@ -783,6 +796,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     const EARLY_TURN = 36;             // px
     const LOW_TURN = 10;               // px
     const STRAIGHT = 60;               // px; how much of the way in is straight
+    const SHIFT = 140;                 // ms to change gears after backing out
     function route(v, bay) {
         const [cx, cy] = home(v);
         const L = LX() - ROAD / 2;
@@ -805,13 +819,93 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
             p.push([side, LANE]);
         }
+        return intoSpace(p, bx, by);
+    }
+
+// The end of every route: from the avenue into the space at [bx, by].
+    function intoSpace(p, bx, by) {
         const [fx, fy] = p.at(-1);
-        const ex = into(fy);
+        const ex = bx - (fy - by) * SX / SY;
         if (fx > ex)
             p.push([Math.min(fx, ex + EARLY_TURN), fy], [bx - STRAIGHT * SX, by + STRAIGHT * SY], [bx, by]);
         else
             p.push([ex, fy], [bx, by]);
         return p.filter((q, i) => !i || Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > 2);
+    }
+
+// Straight back to the ring road, then around it far enough to stand along the road, and from there forward to the space. The rear
+// takes the gentler turn, and the nose then points the other way along the road. Where the road is too short, the rear goes on around
+// the corner.
+    function reverseOut(v, bay, half, up) {
+        const [cx, cy] = home(v);
+        const L = LX() - ROAD / 2;
+        const Rr = LX() + level.cols * C + ROAD / 2;
+        const B = H() - ROAD / 2;
+        const UP = LANE + LOW_TURN;
+        const dx = -R.DX[v.a];
+        const dy = -R.DY[v.a];
+        const [bx, by] = berth(bay, v.len);
+        const across = dx > .1 ? (Rr - cx) / dx : dx < -.1 ? (L - cx) / dx : 1e9;
+        const down = dy > .1 ? (B - cy) / dy : dy < -.1 ? (UP - cy) / dy : 1e9;
+        const t = Math.min(across, down);
+        const x = cx + dx * t;
+        const y = cy + dy * t;
+        const room = half + 6;                       // enough for both axles to be on the road
+        const rear = [[cx, cy], [x, y]];
+        const front = [];
+        if (across <= down) {                        // beside the lot
+            const end = dy < -.1 ? UP : B;
+            const left = room - Math.abs(end - y);
+            const inward = x < W() / 2 ? 1 : -1;
+            if (left > 0)
+                rear.push([x, end], [x + inward * (left + 4), end]);
+            else
+                rear.push([x, y + Math.sign(end - y) * room]);
+            front.push(rear.at(-1));
+            if (left > 0)
+                front.push([x, end]);
+            if (end === UP) {                        // facing down, so it goes all the way around
+                const far = x < W() / 2 ? Rr : L;
+                front.push([x, B], [far, B], [far, LANE]);
+            }
+            else
+                front.push([x, LANE]);
+        }
+        else if (dy > 0) {                           // below the lot
+            const near = x + bx - (LANE - by) * SX / SY < L + Rr ? L : Rr;
+            const way = Math.abs(dx) > .1 ? Math.sign(dx) : near === L ? 1 : -1;      // for the rear
+            const end = way > 0 ? Rr : L;
+            const left = room - Math.abs(end - x);
+            if (left > 0)
+                rear.push([end, B], [end, B - left - 4]);
+            else
+                rear.push([x + way * room, B]);
+            front.push(rear.at(-1));
+            if (left > 0)
+                front.push([end, B]);
+            const far = way > 0 ? L : Rr;
+            front.push([far, B], [far, LANE]);
+        }
+        else {                                       // onto the avenue, and past the space if need be
+            const ex = bx - (UP - by) * SX / SY;
+            const stopAt = way => way > 0 ? Math.max(x + room, ex + EARLY_TURN + half) : Math.min(x - room, ex - half);
+            const spare = way => Math.min(stopAt(way), W() - stopAt(way)) - R.HL(v.len) * C;      // up to the edge of the board
+            const like = Math.abs(dx) > .1 ? Math.sign(dx) : ex < x ? 1 : -1;
+            const way = spare(like) >= Math.min(0, spare(-like)) ? like : -like;      // not off the board, if there is a choice
+            rear.push([stopAt(way), UP]);
+            front.push(rear.at(-1));
+        }
+        const one = follow(rear, half, up);
+        const two = follow(intoSpace(front, bx, by), half, 0);
+        return {
+            gear: one.len, len: one.len + two.len, pose: d => {
+                if (d >= one.len)
+                    return two.pose(d - one.len);
+                const p = one.pose(d);
+                p[2] += 180;
+                return p;
+            }
+        };
     }
 
 // Back out of a bay, straighten up, and drive off to the right.
@@ -892,7 +986,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         sound('board', l.n);
     }
 
-    function playMove(i, bay, log, lifted) {
+    function playMove(i, bay, log, aid) {        // aid: 'lift', 'reverse' or ''
         const e = epoch;
         const v = level.vehicles[i];
         const g = car(i);
@@ -904,7 +998,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         g.parentNode.append(g);
         vis++;
         const open = bayFree[bay];
-        const trip = {i, g, len: v.len, up, n: ++order, d: 0, path: follow(route(v, bay), half, up), open: !held[bay]++};
+        const trip = {i, g, len: v.len, up, n: ++order, d: 0, path: aid === 'reverse' ? reverseOut(v, bay, half, up) : follow(route(v, bay), half, up), open: !held[bay]++};
         still.add(trip);
         g.classList.add('queued');
         const off = () => {
@@ -912,7 +1006,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 clearDeck(v.up);
         };
         const go = (async () => {
-            if (lifted) {
+            if (aid === 'lift') {
                 const [a, b] = home(v);
                 const r0 = v.a * 45;
                 const turn = ((-SLANT - r0 + 540) % 360) - 180;
@@ -937,7 +1031,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                             pump();
                     });
                 trip.begin = () => {
-                    sound('go', v.len);
+                    sound(aid === 'reverse' ? 'back' : 'go', v.len);
                     off();
                 };
                 await travel(trip);
@@ -1068,20 +1162,20 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
 // Any click can send a vehicle, and fast players click far ahead, so a paid space takes a second click on the same
 // vehicle. One that comes at once is a double-click, and doesn't count.
-    function confirmed(i, cost, lift) {
+    function confirmed(i, cost, aid) {
         if (asked?.i === i)
             return performance.now() - asked.t >= EARLY;
         asked = {i, t: performance.now()};
         svg.querySelector(`.fee[data-bay="${R.paidSpace(level, s)}"]`).classList.add('asked');
         $('say').replaceChildren();                  // the tip about the price would only repeat it
-        say(`${lift ? 'The airlift and the space cost' : 'Parking there costs'} ${cost} coins. ${TAP} again to pay.`, 'ask');
+        say(`${aid === 'lift' ? 'The airlift and the space cost' : aid ? 'Reversing and the space cost' : 'Parking there costs'} ${cost} coins. ${TAP} again to pay.`, 'ask');
         return false;
     }
 
 // What stops vehicle i, when b is its blocker: the distance to it in cells, and the deck, if it is a deck or something under one.
-    function stop(i, b) {
-        const v = level.vehicles[i];
-        const w = level.vehicles[b];
+    function stop(i, b, lot = level) {
+        const v = lot.vehicles[i];
+        const w = lot.vehicles[b];
         return v.up < 0 && w.up >= 0 ? {gap: R.deckGap(v, level.decks[w.up]), roof: w.up}
             : {gap: R.gapTo(v, w, v.a, R.GRAZE), roof: covered(b) ? w.under : -1};
     }
@@ -1110,20 +1204,26 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return full();
         if (pick === 'lift' && !liftable(i))
             return say(b < 0 ? `That ${name} can drive out by itself.` : `That ${name} is partly under the deck.`);
-        if (b >= 0 && pick !== 'lift') {
+        if (pick === 'reverse' && b < 0)
+            return say(`That ${name} can drive out by itself.`);
+        if (pick === 'reverse' && flipped.vehicles[i].boxed)
+            return say(`There is no way off the deck behind that ${name}.`);
+        const lot = pick === 'reverse' ? flipped : level;
+        const wall = R.blocker(lot, s, i);           // what it would run into
+        if (wall >= 0 && pick !== 'lift') {
             const g = car(i);
-            const v = level.vehicles[i];
+            const v = lot.vehicles[i];
             const [x, y] = home(v);
-            const {gap: room, roof} = stop(i, b);
+            const {gap: room, roof} = stop(i, wall, lot);
             const gap = room * C + 3;
-            flash(roof >= 0 ? svg.querySelector(`.deck[data-d="${roof}"]`) : car(b));
+            flash(roof >= 0 ? svg.querySelector(`.deck[data-d="${roof}"]`) : car(wall));
             sound('bump', 0, (200 + gap * 1.5) / 2 / pace());      // when it touches
             tween(200 + gap * 1.5, t => {
                 const d = Math.sin(Math.PI * t) * gap;
-                put(g, x + R.DX[v.a] * d, y + R.DY[v.a] * d, v.a * 45, 1, v.up >= 0 ? .25 : 0);
+                put(g, x + R.DX[v.a] * d, y + R.DY[v.a] * d, level.vehicles[i].a * 45, 1, v.up >= 0 ? .25 : 0);
             });
             if (roof >= 0)
-                say(`That ${name} can’t drive under the deck. Clear the deck first.`);   // otherwise the bump and the flash say it
+                say(`That ${name} can’t ${pick === 'reverse' ? 'back' : 'drive'} under the deck. Clear the deck first.`);   // otherwise the bump and the flash say it
             else if (touching && !save.looked) {
                 save.looked = 1;
                 store();
@@ -1131,19 +1231,19 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             }
             return;
         }
-        const lift = pick === 'lift';
+        const aid = pick === 'lift' || pick === 'reverse' ? pick : '';
         const fee = spacePrice();
-        const cost = fee + (lift ? price('lift') : 0);
+        const cost = fee + (aid ? price(aid) : 0);
         if (save.coins < cost)
-            return say(`You need ${cost} coins for that.`);   // Peek can spend the coins after an airlift is chosen; the same goes for swap and valet
-        if (fee && !confirmed(i, cost, lift))
+            return say(`You need ${cost} coins for that.`);   // Peek can spend the coins after an airlift is chosen; the same goes for the others
+        if (fee && !confirmed(i, cost, aid))
             return;
         moved = true;
-        if (lift)
-            pay('lift');
+        if (aid)
+            pay(aid);
         if (fee)
             pay('space', fee);
-        if (lift || fee)
+        if (aid || fee)
             setPick('');
         const log = [];
         const base = s.aside?.base;
@@ -1151,20 +1251,20 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const mates = s.bays.filter(b => b && s.colors[b.v] === s.colors[i]).length;
         const waited = R.decksOnly(level, s);
         const dug = R.dugOut(level, s, i);      // for every move, even an airlift: it also notes what is in the way
-        if (!lift && R.isEarly(level, s, i))
+        if (!aid && R.isEarly(level, s, i))
             s.early = (s.early || 0) + 1;
-        const roomy = !lift && R.madeRoom(unturned(), s, i) >= ROOM;     // an airlift needs no room
-        const bay = R.send(level, s, i, log, lift);
+        const roomy = aid !== 'lift' && R.madeRoom(aid ? R.backwards(unturned()) : unturned(), s, i) >= ROOM;     // an airlift needs no room
+        const bay = R.send(level, s, i, log, !!aid);
         for (const l of log)
             if (l.aside)
                 l.base = base;
-        playMove(i, bay, log, lift);
+        playMove(i, bay, log, aid);
         if (mates > 0)
             feat('pair');
         if (mates > 1)
             feat('triple');
         convoy(log);
-        if (!lift && dug >= HOLE)
+        if (!aid && dug >= HOLE)
             feat('hole');
         if (roomy)
             feat('room');
@@ -1215,6 +1315,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         })));
     }
 
+// Backing out is for blocked vehicles, too.
+    const backable = i => !covered(i) && R.blocker(level, s, i) >= 0 && R.canBack(flipped, s, i);
+
 // Vehicles that can trade colors: in plain sight, the same size, and not already the same color.
     const pairs = (i, j) => i !== j && !s.out[j] && !covered(j) && level.vehicles[i].len === level.vehicles[j].len && s.colors[i] !== s.colors[j];
     const swappable = i => !s.out[i] && !covered(i) && (first >= 0 ? pairs(first, i) : level.vehicles.some((_, j) => pairs(i, j)));
@@ -1226,11 +1329,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         svg.querySelector('.asked')?.classList.remove('asked');
         pick = kind;
         first = one;
-        for (const k of ['lift', 'swap', 'valet'])
+        lane(-1);                                    // what it shows depends on this
+        for (const k of ['lift', 'reverse', 'swap', 'valet'])
             $(k).setAttribute('aria-pressed', pick === k);
         svg.querySelectorAll('.veh').forEach(g => {
             const i = +g.dataset.i;
-            g.classList.toggle('can', pick === 'lift' ? liftable(i) : pick === 'swap' ? swappable(i) : pick === 'valet' && first < 0 && spotsFor(i).length > 0);
+            g.classList.toggle('can', pick === 'lift' ? liftable(i) : pick === 'reverse' ? backable(i) : pick === 'swap' ? swappable(i) : pick === 'valet' && first < 0 && spotsFor(i).length > 0);
             g.classList.toggle('picked', i === first);
         });
         drawSpots();
@@ -1488,10 +1592,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return 'New: a paid space, for when the free ones are full.';
         if (n === 4)
             return 'New: a parking deck. Drive everything off it to see what’s underneath.';
-        if (level.night)
-            return NIGHT[level.night];
         const names = Object.keys(UNLOCK).filter(k => UNLOCK[k] === n && farthest() < n).map(k => $(k).querySelector('b').textContent.toLowerCase());
-        return names.length ? `New: ${names.join(' and ')}.` : '';
+        const fresh = names.length ? `New: ${names.join(' and ')}.` : '';
+        return [NIGHT[level.night], fresh].filter(Boolean).join(' ');
     }
 
 // ---------- panels ----------
@@ -1511,6 +1614,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         $('hold').disabled = poor('hold') || !!s.aside || !R.group(level, s);
         $('holdn').textContent = s.aside ? 'In use' : 'Set the front group aside';
         $('lift').disabled = poor('lift') && pick !== 'lift';
+        $('reverse').disabled = poor('reverse') && pick !== 'reverse';
         $('swap').disabled = poor('swap') && pick !== 'swap';
         $('valet').disabled = poor('valet') && pick !== 'valet';
         const decks = level.decks.some((_, k) => R.deckBusy(level, s, k));
@@ -1550,7 +1654,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
 // The small buttons for phones stand in for the full ones, which are hidden there: just the picture and the price.
-    const QUICK = ['hold', 'swap', 'lift', 'valet', 'peek', 'shuffle'];
+    const QUICK = ['hold', 'swap', 'lift', 'reverse', 'valet', 'peek', 'shuffle'];
     const AT_ONCE = ['hold', 'shuffle', 'peek'];       // these spend coins right away, so a small button asks for a second tap
     function mirror() {
         for (const k of QUICK) {
@@ -2173,9 +2277,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         if (i < 0 || s.out[i] || covered(i))
             return;
-        const v = level.vehicles[i];
-        const b = R.blocker(level, s, i);
-        const {gap, roof} = b >= 0 ? stop(i, b) : {roof: -1};
+        const lot = pick === 'reverse' ? flipped : level;
+        const v = lot.vehicles[i];
+        if (v.boxed)
+            return;
+        const b = R.blocker(lot, s, i);
+        const {gap, roof} = b >= 0 ? stop(i, b, lot) : {roof: -1};
         const [x, y] = home(v);
         const nose = R.HL(v.len) * C + 5;
         const w = (R.HW - R.GRAZE) * C;   // the beam is as wide as the path that must be clear
@@ -2344,6 +2451,18 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         else if (afford('lift')) {
             setPick('lift');
             say('Pick a blocked vehicle to airlift.', 'ask');
+        }
+    });
+    $('reverse').onclick = idle(() => {
+        if (pick === 'reverse')
+            setPick('');
+        else if (jammed())
+            full();
+        else if (!level.vehicles.some((_, i) => backable(i)))
+            say('No blocked vehicle has a clear way out behind it.');
+        else if (afford('reverse')) {
+            setPick('reverse');
+            say('Pick a blocked vehicle to back out.', 'ask');
         }
     });
     $('swap').onclick = idle(() => {

@@ -124,6 +124,11 @@
 // What can happen. t: when, on the audio clock.
     const SOUNDS = {
         go: (t, len) => engine(len, t),
+        back: (t, len) => {                                          // backing out: a few beeps
+            for (let k = 0; k < 3; k++)
+                tone(fade(t + k * .26, .13, .09, .01), 'square', 1180, t + k * .26, .13);
+            engine(len, t, .8);
+        },
         roll: (t, len) => engine(len, t, .6),                        // a valet moves it a little
         board: (t, seat) => pluck(SCALE[(seat - 1) % SCALE.length], t),
         full: (t, len) => {                                          // everyone is aboard

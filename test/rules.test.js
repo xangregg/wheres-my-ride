@@ -381,6 +381,40 @@ test('a valet move counts as useful once another vehicle needs the room it made'
     for (const [level, way] of [[lot({}), 1], [clear, -1], [lot({}), 1]])
         R.madeRoom(level, s, 1, way);
     assert.equal(R.madeRoom(clear, s, 0), 1, 'back and forth counts once');
+
+    // Car 0 faces the other way, so car 1 stands behind it, and it needs the room to back out.
+    cars[0].a = 4;
+    s = begin();
+    R.madeRoom(lot({}), s, 1, 1);
+    assert.equal(R.madeRoom(lot({1: [6, 5]}), R.copy(s), 0), 0, 'not for driving out');
+    assert.equal(R.madeRoom(R.backwards(lot({1: [6, 5]})), s, 0), 1, 'for backing out');
+});
+
+test('a vehicle can back out when nothing is behind it, and only off the open side of a deck', () => {
+    let clear = 0;
+    let boxed = 0;
+    for (let n = 1; n <= 14; n++) {
+        const level = R.makeLevel(n, 0, 5);
+        const back = R.backwards(level);
+        const s = R.start(level);
+        assert.deepEqual(back.vehicles.map(v => (v.a + 4) % 8), level.vehicles.map(v => v.a));
+        level.vehicles.forEach((v, i) => {
+            const b = back.vehicles[i];
+            boxed += b.boxed;
+            assert.ok(!b.boxed || v.up >= 0, 'only a deck can box it in');
+            if (!R.canBack(back, s, i))
+                return;
+            clear++;
+            for (const w of level.vehicles)
+                if (w !== v && (w.up >= 0) === (v.up >= 0))
+                    assert.equal(R.gapTo(v, w, b.a, R.GRAZE), Infinity, `level ${n}, vehicle ${i}`);
+            for (const d of level.decks)
+                assert.ok(v.up >= 0 || R.deckGap(v, d, b.a) === Infinity, 'not under a deck');
+        });
+        s.out = s.out.map(() => true);
+        assert.ok(!level.vehicles.some((_, i) => R.canBack(back, s, i)), 'not once it has left');
+    }
+    assert.ok(clear > 20 && boxed > 5, `${clear} clear, ${boxed} boxed in`);
 });
 
 test('a deck in use blocks the way under it, but not the way out from under it', () => {

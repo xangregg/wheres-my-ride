@@ -83,21 +83,21 @@ const checks = {
 
     async 'power-ups appear level by level, and stay for a player who has met them'() {
         const seen = [];
-        for (const n of [2, 3, 5, 7]) {
+        for (const n of [2, 3, 5, 6, 7]) {
             const tab = await open({n});
             seen.push((await powers(tab)).split(' ').filter(Boolean).length);
-            assert.match(await said(tab), /^New: /);
+            assert.match(await said(tab), /New: /);
             await tab.context().close();
         }
-        assert.deepEqual(seen, [0, 2, 5, 6]);          // level 5 and 7 have a deck, so Peek is there too
+        assert.deepEqual(seen, [0, 2, 5, 5, 7]);       // levels 5 and 7 have a deck, so Peek is there too
         const tab = await open({n: 1}, {scores: [{date: 1, name: 'x', mode: 'easy', level: 7, ppl: 1, coins: 1}]});
-        assert.equal(await powers(tab), 'hold lift shuffle swap valet');
+        assert.equal(await powers(tab), 'hold lift reverse shuffle swap valet');
         return tab;
     },
 
     async 'each power-up charges the price on its button, and is off when that is one coin too much'() {
         let tab;
-        for (const id of ['hold', 'swap', 'shuffle', 'lift', 'valet', 'peek']) {
+        for (const id of ['hold', 'swap', 'shuffle', 'lift', 'reverse', 'valet', 'peek']) {
             tab = await open({n: 11});
             const price = Number(await tab.innerText(`#${id} .price`));
             await use(tab, id);
@@ -115,38 +115,38 @@ const checks = {
         const price = id => tab.evaluate(id => ['', '#quick [data-for=' + id + '] '].map((q, k) => Number(document.querySelector(k ? q + '.price' : `#${id} .price`).textContent)), id);
         const prices = async () => {
             const all = [];
-            for (const id of ['hold', 'swap', 'lift', 'valet', 'peek', 'shuffle']) {
+            for (const id of ['hold', 'swap', 'lift', 'reverse', 'valet', 'peek', 'shuffle']) {
                 const [full, small] = await price(id);
                 assert.equal(small, full, `${id} on the small button`);
                 all.push(full);
             }
             return all.join(' ');
         };
-        assert.equal(await prices(), '50 50 50 20 20 90');
+        assert.equal(await prices(), '50 50 50 30 20 20 90');
         await use(tab, 'swap');
-        assert.equal(await prices(), '50 60 50 20 20 90');
+        assert.equal(await prices(), '50 60 50 30 20 20 90');
         await tab.waitForTimeout(REPAINT);
         await use(tab, 'swap');
         assert.equal(await coins(tab), 1000 - 50 - 60);
         await tab.waitForTimeout(REPAINT);
         await use(tab, 'valet');
-        assert.equal(await prices(), '50 70 50 25 20 90');
+        assert.equal(await prices(), '50 70 50 30 25 20 90');
         await tab.waitForTimeout(REPAINT);
         await use(tab, 'valet');
-        assert.equal(await prices(), '50 70 50 30 20 90');
+        assert.equal(await prices(), '50 70 50 30 30 20 90');
         await tab.waitForTimeout(REPAINT);
         await use(tab, 'lift');
         assert.equal(await coins(tab), 1000 - 50 - 60 - 20 - 25 - 50);
         await use(tab, 'hold');
-        assert.equal(await prices(), '60 70 60 30 20 90');
+        assert.equal(await prices(), '60 70 60 30 30 20 90');
         await reload(tab);
-        assert.equal(await prices(), '60 70 60 30 20 90', 'after a reload');
+        assert.equal(await prices(), '60 70 60 30 30 20 90', 'after a reload');
         await use(tab, 'shuffle');                   // makes a new state of play
         await tab.waitForTimeout(REPAINT);
-        assert.equal(await prices(), '60 70 60 30 20 90', 'after a shuffle');
+        assert.equal(await prices(), '60 70 60 30 30 20 90', 'after a shuffle');
         await tab.click('#restart');
         await tab.click('#cy');
-        assert.equal(await prices(), '50 50 50 20 20 90', 'after a restart');
+        assert.equal(await prices(), '50 50 50 30 20 20 90', 'after a restart');
         assert.equal(await coins(tab), 1000);
 
         // The raised price is the one that has to be affordable.
@@ -222,14 +222,14 @@ const checks = {
     },
 
     async 'Full service pays once every power-up has been used, over several levels, and the level is won'() {
-        const others = {hold: 1, swap: 1, shuffle: 1, lift: 1};
+        const others = {hold: 1, swap: 1, shuffle: 1, lift: 1, reverse: 1};
         const tab = await open({n: 11, used: others});
         await use(tab, 'valet');
         assert.equal(await coins(tab), 500 - 20);
         assert.equal((await saved(tab)).game.s.dig.moved.length, 1);     // it counts toward Make a hole
         await reload(tab);
         await tab.click('#achs');
-        assert.match(await tab.textContent('#ach'), /Use all 6 power-ups \(5 so far\)/);
+        assert.match(await tab.textContent('#ach'), /Use all 7 power-ups \(6 so far\)/);
         await tab.click('#ak');
         await tab.click('#peek');
         assert.match(await said(tab), /Looking through|Full service! Now win/);
@@ -251,7 +251,7 @@ const checks = {
 
     async 'spending on Peek halfway through a power-up cannot take coins below zero'() {
         let tab;
-        for (const id of ['swap', 'lift', 'valet']) {
+        for (const id of ['swap', 'lift', 'reverse', 'valet']) {
             tab = await open({n: 11});
             const price = Number(await tab.innerText(`#${id} .price`));
             await tab.context().close();
@@ -879,6 +879,81 @@ const checks = {
         return tab;
     },
 
+    async 'Reverse backs a blocked vehicle out and into a space, and only one with a clear way behind it'() {
+        const tab = await open({n: 8});
+        const kinds = await tab.evaluate(() => {
+            const level = Rules.makeLevel(8, 0, 5);
+            const flipped = Rules.backwards(level);
+            const s = Rules.start(level);
+            const all = level.vehicles.map((_, i) => i).filter(i => level.vehicles[i].under < 0);
+            const stuck = all.filter(i => Rules.blocker(level, s, i) >= 0);
+            return {
+                can: stuck.filter(i => Rules.canBack(flipped, s, i)),
+                cannot: stuck.find(i => !flipped.vehicles[i].boxed && !Rules.canBack(flipped, s, i)),
+                free: all.find(i => Rules.blocker(level, s, i) < 0),
+                a: level.vehicles.map(v => v.a * 45)
+            };
+        });
+        const beam = () => tab.evaluate(() => document.querySelector('#lane g, #lane2 g')?.getAttribute('transform').match(/rotate\((-?\d+)/)[1]);
+        const pose = i => tab.evaluate(i => document.querySelector(`.veh[data-i="${i}"]`)._p.slice(0, 3), i);
+        const [i] = kinds.can;
+        const veh = `.veh[data-i="${i}"]`;
+        await tab.click('#reverse');
+        assert.deepEqual(await tab.locator('.veh.can').evaluateAll(gs => gs.map(g => +g.dataset.i).sort((a, b) => a - b)), kinds.can);
+        await tab.locator(veh).dispatchEvent('focusin');
+        assert.equal(Number(await beam()) % 360, (kinds.a[i] + 180) % 360, 'the path shows behind it');
+
+        await click(tab, `.veh[data-i="${kinds.free}"]`);
+        assert.match(await said(tab), /can drive out by itself/);
+        await click(tab, `.veh[data-i="${kinds.cannot}"]`);
+        await tab.waitForTimeout(500);
+        assert.equal(await coins(tab), 500, 'neither costs anything');
+        assert.ok(!(await saved(tab)).game.s.out[kinds.cannot]);
+
+        const from = await pose(i);
+        await tab.evaluate(i => {                    // where it is in every frame
+            const g = document.querySelector(`.veh[data-i="${i}"]`);
+            window.path = [];
+            const look = () => {
+                window.path.push(g._p.slice(0, 3));
+                if (window.path.length < 200)
+                    requestAnimationFrame(look);
+            };
+            look();
+        }, i);
+        await click(tab, veh);
+        assert.equal(await coins(tab), 470);
+        await tab.waitForTimeout(600);
+        const path = await tab.evaluate(() => window.path);
+        const first = path.find(p => Math.hypot(p[0] - from[0], p[1] - from[1]) > 1);
+        const a = kinds.a[i] * Math.PI / 180;
+        assert.ok((first[0] - from[0]) * Math.cos(a) + (first[1] - from[1]) * Math.sin(a) < 0, 'it moves backward');
+        assert.equal(Math.abs(Math.round(first[2] - from[2])) % 360, 0, 'still facing the way it did');
+        assert.ok((await saved(tab)).game.s.out[i]);
+        assert.equal(await tab.textContent('#reverse .price'), '40');
+        await tab.waitForTimeout(3000);
+        const end = await pose(i);
+        await reload(tab);                           // drawn from the rules: it has to be where the animation left it
+        const drawn = await pose(i);
+        assert.ok(Math.hypot(end[0] - drawn[0], end[1] - drawn[1]) < 1, 'parked in its space');
+        assert.equal((await saved(tab)).game.uses.reverse, 1);
+        assert.deepEqual(tab.errors, []);
+
+        const paid = await open({n: 11, coins: 80, ach: {pair: 1}});
+        await rush(paid, 'jam');
+        await click(paid, '#reverse');
+        const other = `.veh[data-i="${await paid.locator('.veh.can').first().getAttribute('data-i')}"]`;
+        await click(paid, other);
+        assert.match(await said(paid), /Reversing and the space cost 80 coins/);
+        assert.equal(await coins(paid), 80);
+        await paid.waitForTimeout(600);
+        await click(paid, other);
+        assert.equal((await saved(paid)).coins, 0);
+        assert.deepEqual(paid.errors, []);
+        await paid.context().close();
+        return tab;
+    },
+
     async 'an airlift to a paid space charges for both'() {
         const tab = await open({n: 11, coins: 100, ach: {pair: 1}});
         await rush(tab, 'jam');
@@ -1033,7 +1108,7 @@ const checks = {
         const tab = await open({n: 11, coins: 49, ach: {pair: 1}});
         await rush(tab, 'jam');
         const before = await coins(tab);
-        for (const id of ['swap', 'lift', 'valet', 'shuffle']) {
+        for (const id of ['swap', 'lift', 'reverse', 'valet', 'shuffle']) {
             await click(tab, `#${id}`);
             assert.equal(await tab.locator('.veh.can').count(), 0, id);
         }
@@ -1200,7 +1275,7 @@ const checks = {
         const sum = (1000 + ppl).toLocaleString('en-US');
         assert.deepEqual(await table(tab), ['Games 0 2 0', 'Average level – 6.5 –', 'Best level – 11 –', `Riders – ${sum} –`, 'Restarts – 5 –']);
         const shown = await tallies(tab);
-        assert.equal(Object.keys(shown).length, 6 + 1 + 17);
+        assert.equal(Object.keys(shown).length, 7 + 1 + 17);
         assert.deepEqual([shown.Valet, shown.Airlift, shown['Head dispatcher']], ['2', '0', '0']);
 
         await tab.click('#sk');                                 // the form is as it was
@@ -1647,7 +1722,7 @@ async function use(tab, id, n = 11) {
 async function finish(tab, id) {
     if (id === 'restart')
         await tab.click('#cy');
-    if (['swap', 'lift', 'valet'].includes(id))
+    if (['swap', 'lift', 'reverse', 'valet'].includes(id))
         await click(tab, '.veh.can');
     if (id === 'swap')
         await click(tab, '.veh.can:not(.picked)');

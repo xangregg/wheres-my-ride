@@ -8,7 +8,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
 - `npm test` (seconds): run after any change to `rules.js`.
 - `npm run test:play` (half a minute, needs `npm install` once): run after any change to `ui.js` or `index.html`.
-- `npm run test:browser` (about six minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
+- `npm run test:browser` (about eight minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
 - Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone both upright and on its side, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
 
@@ -61,6 +61,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Waiting area, Color swap and Airlift all start at 50 and rise by 10 per use, each on its own, until the next level (`RISE`, `uses`). Valet starts at 20 and rises by 5 the same way | At 60, 50 and 50, Xan used only Airlift, because a swap takes more clicks. One price to start with is simple, and the rise is a reason to vary. In simulations it halved repeats within a level for a player who watches prices; a rise of 20 did no better. Starting at 40 or 45 changed little, except that 45 undercuts the paid space (50). It lasts only one level, so that no one saves a power-up for fear of the price. A rise of 5 that lasted the whole game was tried in simulations before, and hardly changed which ones were used |
 | No hints | A 10-coin Hint showed one winning move. By the time you wanted it, the level was usually lost already |
 | Six spaces on every board, and the ones that aren't free cost 50 (and 75 on Hard) per vehicle (`SPACE_PRICE`) | A permanent extra space was removed; it bought an easier level. Then came a pop-up space, bought for 50 and closed after one use, but the layout shifted, and it tempted players to fill it with a bus to get their money's worth. In simulations a flat 50 plays the same as the pop-up did on Medium, and a bit easier on Hard for good players, because two can be in use. Prices by size made small vehicles the obvious choice, and a fee per move would be a ticking meter |
+| Reverse backs a blocked vehicle out of the lot, for 30 and rising by 10 (`backwards`, `canBack`, `reverseOut`). It opens at level 6 | Xan's idea, first at 50. In simulations only 17% of blocked vehicles have a clear way behind them (Airlift: 84%), and it saved about 10% of lost attempts, nearly all of which Airlift would have saved too, so at the same price Airlift was always the choice. At 30 it is a bargain for a player who spots the right vehicle. It pays no Make a hole, like Airlift, but the room a valet made for it counts |
 | A paid space takes a second click on the same vehicle, not within half a second (`confirmed`) | A click on a vehicle was always free before, and fast players click far ahead |
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
@@ -74,7 +75,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Sounds are made in `sound.js`, with an engine for each vehicle size, and are off at first | They were plain beeps. Xan plays without sound, but some friends like it. No files to load, so the game still opens straight from `index.html` |
 | Venue names decide the levels | Friends can compare by playing the same venue. The Daily button fills in a name made from the date, so they don't have to agree on one |
 
-Color shuffle always leaves a winnable position. Airlift, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.
+Color shuffle always leaves a winnable position. Airlift, reverse, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.
 
 ## How it works
 
@@ -89,6 +90,8 @@ Color shuffle always leaves a winnable position. Airlift, color swap, valet and 
 - A trip that ends in a hold is marked `stops`, and still counts as an obstacle when it ends.
 - Holding places are never on the avenue, which departing vehicles need.
 - A holding place has to stay clear until every trip under way is over, even trips of vehicles sent later (`holds` in `clash`). Otherwise a vehicle can pull up where another is about to pass.
+
+A vehicle that backs out (`reverseOut`) follows a second path from the point where it changes gear. The first path has to end with both axles on a straight, and the second has to go back over it, or the vehicle jumps there.
 
 A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 15 px for a frame or two, and one turning into a bay may brush its neighbor by up to about 6 px. `route` shapes the turns to keep it that low (`EARLY_TURN`, `LOW_TURN`); the traffic test samples frames, so a layout that only just fits can pass by luck. Repeat it when changing sizes. Both are accepted, and the browser test allows for them.
 

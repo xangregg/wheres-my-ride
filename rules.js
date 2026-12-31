@@ -167,6 +167,20 @@
         return level;
     }
 
+// The same lot with every vehicle facing the other way, which shows what blocks each one from backing out. boxed: on a deck, with no
+// way off it behind.
+    function backwards(level) {
+        const {cols, rows, decks} = level;
+        return link({
+            ...level,
+            vehicles: level.vehicles.map(v => {
+                const a = (v.a + 4) % 8;
+                return {...v, a, boxed: v.up >= 0 && !dropsOff(v, a, decks[v.up], cols, rows)};
+            })
+        }, GRAZE);
+    }
+    const canBack = (back, s, i) => !s.out[i] && !back.vehicles[i].boxed && blocker(back, s, i) < 0;     // back: what backwards returns
+
     const deckBusy = (level, s, d) => level.vehicles.some((v, i) => v.up === d && !s.out[i]);
 
 // Each loading space holds null (empty) or {v, n} (vehicle and passengers aboard). The first level.bays spaces are free
@@ -810,6 +824,8 @@
         dugOut,
         madeRoom,
         place,
+        backwards,
+        canBack,
         turn,
         turnBack,
         ringed,
