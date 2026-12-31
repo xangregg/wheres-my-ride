@@ -865,6 +865,12 @@ const checks = {
         assert.ok(clear, 'no one is behind the box');
         await tab.waitForTimeout(300);
         assert.notDeepEqual(await party(tab), before, 'they move');
+        const controls = () => tab.evaluate(() => [document.querySelector('#pad').style.cssText,
+            ...[...document.querySelectorAll('aside > button')].filter(b => b.disabled).map(b => b.id)]);
+        const calmly = await controls();
+        await tab.click('#fast');
+        await tab.click('#sound');
+        assert.deepEqual(await controls(), calmly, 'the speed and sound buttons leave the van marker and the power-ups alone');
         await tab.click('#go');
         assert.equal((await party(tab)).length, 0);
         assert.ok(await tab.isVisible('#cars .veh'));

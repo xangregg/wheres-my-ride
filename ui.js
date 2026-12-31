@@ -411,8 +411,10 @@
         markNext();
     }
 
+// After a win, s is already the start of the level again, but no one needs a ride until the next one.
     function tint() {
-        const [, fill, ink] = COLORS[level.queue[s.q] ?? s.aside?.c] || ['', '#ffc62e', '#26384a'];
+        const next = parading ? null : level.queue[s.q] ?? s.aside?.c;
+        const [, fill, ink] = COLORS[next] || ['', '#ffc62e', '#26384a'];
         const pad = svg.querySelector('#pad').style;
         pad.setProperty('--pad', fill);
         pad.setProperty('--van', ink);
@@ -1617,13 +1619,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         for (const k in UNLOCK)
             $(k).hidden = !unlocked(k);
         $('shuffle').disabled = poor('shuffle');
-        $('hold').disabled = poor('hold') || !!s.aside || !R.group(level, s);
+        $('hold').disabled = poor('hold') || !!parading || !!s.aside || !R.group(level, s);
         $('holdn').textContent = s.aside ? 'In use' : 'Set the front group aside';
         $('lift').disabled = poor('lift') && pick !== 'lift';
         $('reverse').disabled = poor('reverse') && pick !== 'reverse';
         $('swap').disabled = poor('swap') && pick !== 'swap';
         $('valet').disabled = poor('valet') && pick !== 'valet';
-        const decks = level.decks.some((_, k) => R.deckBusy(level, s, k));
+        const decks = !parading && level.decks.some((_, k) => R.deckBusy(level, s, k));
         $('peek').hidden = !level.decks.length;
         $('peek').disabled = !decks || !paid && poor('peek');
         $('peek').setAttribute('aria-pressed', peek && decks);
