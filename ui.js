@@ -47,6 +47,7 @@
 // All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
+    const FUMES = 40;                  // coins, for Running on fumes
     const BANK = 400;                  // coins, for Rainy day fund
     const HOLE = 2;                    // vehicles to clear out of the way of one that is needed, for Make a hole
     const ROOM = 3;                    // valet moves in one level that made room for another vehicle, for Room to maneuver
@@ -58,7 +59,7 @@
         ['crowd', 'Crowd mover', 'Board 1,000 passengers', 30],
         ['ten', 'Head dispatcher', 'Finish level 10', 60],
         ['bank', 'Rainy day fund', `Bank ${BANK} coins`, 50],
-        ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50],
+        ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under ${FUMES} coins`, 50],
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
         ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
         ['mix', 'Power trip', `Use ${MIX} different power-ups in one level`, 50],
@@ -1906,7 +1907,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function win() {
         const n = save.n;
         const isNew = n >= save.max;              // not a replay from an older version of the game
-        const broke = n >= COUNTS_FROM && save.coins < 25;
+        const broke = n >= COUNTS_FROM && save.coins < FUMES;
         const spent = save.start.coins - save.coins;
         joy = n < COUNTS_FROM || spent > THRIFTY ? 0 : spent > 0 ? 1 : 2;       // the first levels hardly need any
         const rows = [];

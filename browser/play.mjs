@@ -527,9 +527,9 @@ const checks = {
         return tab;
     },
 
-    async 'Running on fumes counts from level 4, under 25 coins'() {
+    async 'Running on fumes counts from level 4, under 40 coins'() {
         const ach = {pair: 1, triple: 1, first: 1, last: 1, both: 1};    // already earned, so that nothing pays before the end
-        const runs = [[3, 0, false], [4, 24, true], [4, 25, false]].map(async ([n, c, want]) => {
+        const runs = [[3, 0, false], [4, 39, true], [4, 40, false]].map(async ([n, c, want]) => {
             const tab = await open({n, coins: c, ach});
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
