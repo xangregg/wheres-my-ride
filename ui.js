@@ -35,8 +35,8 @@
 // Name, paint, arrow, and the line around the roof of a van or bus. The lines are see-through white, or black on white, and stand out
 // about equally: a difference of 8 from the paint in OKLab (x 100). One strength for all was barely visible on yellow and strong on purple.
     const COLORS = [
-        ['red', '#e8402a', '#fff', '#ffffff3b'], ['blue', '#2b7de0', '#fff', '#ffffff32'], ['yellow', '#ffcf33', '#3a2c00', '#ffffff77'], ['green', '#2fa35a', '#fff', '#ffffff39'],
-        ['purple', '#823caa', '#fff', '#ffffff29'], ['pink', '#ff9ec4', '#4d0f2a', '#ffffff5c'], ['white', '#f4f4f1', '#222', '#0000001c']
+        ['red', '#e8402a', '#ffffff3b'], ['blue', '#2b7de0', '#ffffff32'], ['yellow', '#ffcf33', '#ffffff77'], ['green', '#2fa35a', '#ffffff39'],
+        ['purple', '#823caa', '#ffffff29'], ['pink', '#ff9ec4', '#ffffff5c'], ['white', '#f4f4f1', '#0000001c']
     ];
     const DOTS = ['🔴', '🔵', '🟡', '🟢', '🟣', '🌸', '⚪'];      // the same colors, for shared results. There is no pink circle
     const HAIR = ['#3b2a20', '#4a2f1e', '#1f1b1b', '#2c2320', '#5a3a26', '#33291f'];
@@ -250,7 +250,7 @@
     const ROOF = 4;                    // px from the side of a van or bus to the line around its roof
     function vehicle(i) {
         const v = level.vehicles[i];
-        const [name, fill, ink, line] = COLORS[s.colors[i]];
+        const [name, fill, line] = COLORS[s.colors[i]];
         const L = 2 * R.HL(v.len) * C;
         const w = 2 * R.HW * C;
         const x = -L / 2;
@@ -270,8 +270,8 @@
 <rect class="sh" x="${x}" y="${y}" width="${L}" height="${w}" rx="7" fill="#000" opacity=".28"/>
 <rect class="body paint" x="${x}" y="${y}" width="${L}" height="${w}" rx="${v.len === 2 ? 9 : 6}" fill="${fill}" stroke="#0004" stroke-width="1.5"/>
 <path d="M${L / 2 - 2} ${y + 4}v5M${L / 2 - 2} ${-y - 4}v-5" stroke="#fff6c9" stroke-width="3" stroke-linecap="round"/>${roof}
-<path class="arrow" d="${heads}" fill="none" stroke="${ink}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-<g class="haz">${[-1, 1].map(p => [-1, 1].map(q => `<circle cx="${p * (L / 2 - 4)}" cy="${q * (w / 2 - 4)}" r="4"/>`).join('')).join('')}</g><g class="seats" style="--on:${ink}">${pips.join('')}</g></g>`;
+<path class="arrow" d="${heads}" fill="none" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="haz">${[-1, 1].map(p => [-1, 1].map(q => `<circle cx="${p * (L / 2 - 4)}" cy="${q * (w / 2 - 4)}" r="4"/>`).join('')).join('')}</g><g class="seats">${pips.join('')}</g></g>`;
     }
 
     const seat = (len, n) => {
@@ -389,7 +389,7 @@
 // in the color that needs a ride next, so it can be read at a glance. It follows the rules, not the animation:
 // riders whose vehicle is already on its way don't count, even while they are still standing in line.
 // The van faces the riders: facing away, it looked like an engine pulling them.
-    const marker = (x, y) => `<g id="pad" transform="translate(${x} ${y})"><rect x="-16" y="-16" width="82" height="32" rx="16" fill="var(--pad)" stroke="#0004" stroke-width="1.5"/><g transform="translate(55.5 -9.8) scale(-1.12 1.12)"><path d="M1 15.5V4Q1 1.5 3.5 1.5H17Q19 1.5 20.2 3L24 8.2Q28 8.7 28 12V15.5z" fill="var(--van)"/><path d="M3.8 4.3H9V8.7H3.8zM11 4.3H16V8.7H11zM18 4.3H18.3L21.5 8.7H18z" fill="var(--pad)"/><circle cx="7.5" cy="15.5" r="3.6" fill="var(--van)" stroke="var(--pad)" stroke-width="1.8"/><circle cx="21.5" cy="15.5" r="3.6" fill="var(--van)" stroke="var(--pad)" stroke-width="1.8"/></g></g>`;
+    const marker = (x, y) => `<g id="pad" transform="translate(${x} ${y})"><rect x="-16" y="-16" width="82" height="32" rx="16" fill="var(--pad)" stroke="#0004" stroke-width="1.5"/><g transform="translate(55.5 -9.8) scale(-1.12 1.12)"><path d="M1 15.5V4Q1 1.5 3.5 1.5H17Q19 1.5 20.2 3L24 8.2Q28 8.7 28 12V15.5z" fill="var(--sign)"/><path d="M3.8 4.3H9V8.7H3.8zM11 4.3H16V8.7H11zM18 4.3H18.3L21.5 8.7H18z" fill="var(--pad)"/><circle cx="7.5" cy="15.5" r="3.6" fill="var(--sign)" stroke="var(--pad)" stroke-width="1.8"/><circle cx="21.5" cy="15.5" r="3.6" fill="var(--sign)" stroke="var(--pad)" stroke-width="1.8"/></g></g>`;
 // The waiting area: a painted box on the sidewalk, right of the van, where a group stands two deep.
     const AREA = () => [stand() + 82, LINE_Y - 19, W() - stand() - 98, 37];
 
@@ -416,10 +416,7 @@
 // After a win, s is already the start of the level again, but no one needs a ride until the next one.
     function tint() {
         const next = parading ? null : level.queue[s.q] ?? s.aside?.c;
-        const [, fill, ink] = COLORS[next] || ['', '#ffc62e', '#26384a'];
-        const pad = svg.querySelector('#pad').style;
-        pad.setProperty('--pad', fill);
-        pad.setProperty('--van', ink);
+        svg.querySelector('#pad').style.setProperty('--pad', COLORS[next]?.[1] ?? '#ffc62e');
     }
 
     function line() {
@@ -1548,11 +1545,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function paint(i, c) {
         const g = car(i);
-        const [name, fill, ink, line] = COLORS[c];
+        const [name, fill, line] = COLORS[c];
         g.querySelector('.roof')?.setAttribute('stroke', line);
         g.querySelectorAll('.paint').forEach(e => e.setAttribute('fill', fill));
-        g.querySelector('.arrow').setAttribute('stroke', ink);
-        g.querySelector('.seats').style.setProperty('--on', ink);
         if (g.hasAttribute('aria-label'))
             g.setAttribute('aria-label', g.getAttribute('aria-label').replace(/^\w+/, name));
     }

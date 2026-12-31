@@ -32,7 +32,7 @@ if (location.protocol !== 'file:' && location.hostname !== 'localhost' && naviga
 @font-face{font-family:Overpass;font-weight:100 900;font-display:swap;src:url(font/overpass.woff2) format("woff2")}
 :root{color-scheme:light dark;--lawn:light-dark(#8ccb6b,#1c3b2b);--tree:light-dark(#4f9a4a,#2f6a45);--tree2:light-dark(#6fb75c,#3f8457);
 --card:light-dark(#fff,#14241c);--ink:light-dark(#1d2b22,#eef6ee);--soft:light-dark(#4b5c50,#b3c6b8);--line:light-dark(#dfe8dc,#2c4436);
---road:light-dark(#5b5f6b,#30343d);--lot:light-dark(#767b88,#434854);--walk:light-dark(#ece7dd,#5d5f66);--deck:light-dark(#b9bcc6,#6d7280);--deck2:light-dark(#8f94a1,#4b505c);--mark:light-dark(#ffffff,#c9ccd4);--go:#0067d8;--goink:#fff}
+--road:light-dark(#5b5f6b,#30343d);--lot:light-dark(#767b88,#434854);--walk:light-dark(#ece7dd,#5d5f66);--deck:light-dark(#b9bcc6,#6d7280);--deck2:light-dark(#8f94a1,#4b505c);--mark:light-dark(#ffffff,#c9ccd4);--go:#0067d8;--goink:#fff;--sign:#111}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:var(--lawn);color:var(--ink);font:500 16px/1.4 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;touch-action:manipulation}
@@ -101,7 +101,7 @@ tr:has(.again){cursor:pointer}@media(hover:hover){tr:has(.again):hover td{backgr
 .hit,.hit0{fill:none;stroke-linecap:round;stroke:#1c222c;stroke-width:9}.hit{stroke:#fff;stroke-width:5;animation:bk .8s infinite alternate ease-in-out}@keyframes bk{to{stroke:#ffc62e}}
 .halo{fill:none;stroke:var(--ink);stroke-width:2.6;opacity:0;transition:opacity .15s}.next .halo{opacity:.85}.next{opacity:1!important}.deck.blk .slab{stroke:#fff;stroke-width:4}
 .haz{fill:#ff9d1f;stroke:#7a3d00;stroke-width:1;opacity:0}.queued .haz{animation:qu .8s infinite}@keyframes qu{0%,55%{opacity:1}56%,100%{opacity:0}}
-.seats{opacity:0;transition:opacity .25s}.seats circle{fill:#0000003d}.seats .on{fill:var(--on)}.loading .seats{opacity:1}.arrow{transition:opacity .25s}.loading .arrow{opacity:0}
+.seats{opacity:0;transition:opacity .25s}.seats circle{fill:#00000026}.seats .on{fill:var(--sign)}.loading .seats{opacity:1}.arrow{stroke:var(--sign);transition:opacity .25s}.loading .arrow{opacity:0}
 .fee.asked{fill:#ffc62e;fill-opacity:.55}.deck{transition:opacity .6s,transform .6s}.deck.gone{opacity:0;transform:translateY(-26px)}.peek .deck{opacity:.22}.peek #upper .veh:not(.parked){opacity:.4}.peek .deck.gone{opacity:0}
 .flash .body,.flash .slab{animation:fl .5s}@keyframes fl{30%{stroke:#fff;stroke-width:6}}
 .can .body{stroke:#fff;stroke-width:2.5;stroke-dasharray:5 4}.picked .body{stroke:#fff;stroke-width:5}
