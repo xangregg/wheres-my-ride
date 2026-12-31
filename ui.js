@@ -2003,8 +2003,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function achievements() {
         setPick('');
         const far = {early: s.early, room: s.room?.used, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed(), mix: powersHere()};       // the ones that count up
-        const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
-        panel(`<h2 id="bt">Achievements</h2><p>They pay when you win the level.</p><div class="scroll"><ul id="ach">${list}</ul></div><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
+        const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b>${save.ach[k] ? '<b role="img" aria-label="Earned">✓</b>' : `<b>${c}</b>`}<span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
+        panel(`<h2 id="bt">Achievements</h2><div class="scroll"><ul id="ach">${list}</ul></div><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
         $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it
     }
 
