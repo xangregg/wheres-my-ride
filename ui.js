@@ -50,6 +50,7 @@
     const BANK = 400;                  // coins, for Rainy day fund
     const HOLE = 2;                    // vehicles to clear out of the way of one that is needed, for Make a hole
     const ROOM = 3;                    // valet moves in one level that made room for another vehicle, for Room to maneuver
+    const MIX = 5;                     // different power-ups in one level, for Power trip
     const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
@@ -59,6 +60,7 @@
         ['broke', 'Running on fumes', `From level ${COUNTS_FROM}, win with under 25 coins`, 50],
         ['clean', 'Smooth operator', `From level ${COUNTS_FROM}, win 5 in a row, no restarts or power-ups`, 60],
         ['all', 'Full service', `Use all ${POWERS.length} power-ups`, 50],
+        ['mix', 'Power trip', `Use ${MIX} different power-ups in one level`, 50],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
         ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
         ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
@@ -1289,6 +1291,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
+    const powersHere = () => POWERS.filter(k => uses[k]).length;     // in this level
 
     const price = k => PRICE[k] + (RISE[k] || 0) * (uses[k] || 0);
 
@@ -1299,6 +1302,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         save.used[k] = 1;
         if (powersUsed() === POWERS.length)
             feat('all');
+        if (powersHere() >= MIX)
+            feat('mix');
     }
 
 // An airlift is for blocked vehicles, and there has to be nothing overhead.
@@ -1510,6 +1515,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         setPick('');
         pay('shuffle');
         const old = s.colors;
+        t.feats = s.feats;                           // paying can earn one, and t was made before that
         s = t;
         s.dig = null;
         render();
@@ -1947,7 +1953,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function achievements() {
         setPick('');
-        const far = {early: s.early, room: s.room?.used, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed()};       // the ones that count up
+        const far = {early: s.early, room: s.room?.used, bus: save.bus, crowd: save.ppl, clean: save.spoiled ? 0 : save.run, all: powersUsed(), mix: powersHere()};       // the ones that count up
         const list = ACH.map(([k, t, d, c]) => `<li class="${save.ach[k] ? 'got' : ''}"><b>${t}</b><b>${c}</b><span>${d}${far[k] && !save.ach[k] ? ` (${num(far[k])} so far)` : ''}</span></li>`).join('');
         panel(`<h2 id="bt">Achievements</h2><p>They pay when you win the level.</p><div class="scroll"><ul id="ach">${list}</ul></div><button class="big" id="ak">${save.ended ? 'Back' : 'Keep playing'}</button>`, true);
         $('ak').onclick = save.ended ? board : closePanel;      // between games, the new game form is behind it
