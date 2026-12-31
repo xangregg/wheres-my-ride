@@ -14,6 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#8ccb6b" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c3b2b" media="(prefers-color-scheme: dark)">
 <!-- Privacy-friendly analytics by Plausible -->
@@ -22,8 +23,13 @@
 window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
 plausible.init()
 </script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
+<script>
+// Play without a connection (sw.js). Not on localhost, where it could serve old code while the game is being worked on.
+if (location.protocol !== 'file:' && location.hostname !== 'localhost' && navigator.serviceWorker)
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
 <style>
+@font-face{font-family:Overpass;font-weight:100 900;font-display:swap;src:url(font/overpass.woff2) format("woff2")}
 :root{color-scheme:light dark;--lawn:light-dark(#8ccb6b,#1c3b2b);--tree:light-dark(#4f9a4a,#2f6a45);--tree2:light-dark(#6fb75c,#3f8457);
 --card:light-dark(#fff,#14241c);--ink:light-dark(#1d2b22,#eef6ee);--soft:light-dark(#4b5c50,#b3c6b8);--line:light-dark(#dfe8dc,#2c4436);
 --road:light-dark(#5b5f6b,#30343d);--lot:light-dark(#767b88,#434854);--walk:light-dark(#ece7dd,#5d5f66);--deck:light-dark(#b9bcc6,#6d7280);--deck2:light-dark(#8f94a1,#4b505c);--mark:light-dark(#ffffff,#c9ccd4);--go:#0067d8;--goink:#fff}

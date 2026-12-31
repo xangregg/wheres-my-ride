@@ -6,8 +6,8 @@ A color-matching parking puzzle game for the browser, made to share with friends
 
 - Plain HTML, CSS and JavaScript as classic scripts. No framework, bundler or TypeScript. The game must still open straight from `index.html`.
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
-- `npm test` (seconds): run after any change to `rules.js`.
-- `npm run test:play` (half a minute, needs `npm install` once): run after any change to `ui.js` or `index.html`.
+- `npm test` (seconds): run after any change to `rules.js`, or to which files the game loads.
+- `npm run test:play` (half a minute, needs `npm install` once): run after any change to `ui.js`, `index.html` or `sw.js`.
 - `npm run test:browser` (about eight minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
 - Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone both upright and on its side, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
@@ -74,6 +74,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | A tall phone gets a narrower board (`NARROW`): loading spaces at 75 degrees instead of 45, and a third row for the line | At 45 degrees, six spaces need a board 560 wide, while a turned lot needs only 396. On a 393 x 852 screen this makes vehicles about 25% bigger. It is deeper, so a shorter screen, like Safari with its bars showing (393 x 659), keeps the usual one. The third row keeps as many riders in sight |
 | Both scripts start with `'use strict'` | Without it, Safari 17.0 loses the variables that functions in the outer block use, and shows no board. Keep the block, too: it keeps names out of the global scope |
 | Sounds are made in `sound.js`, with an engine for each vehicle size, and are off at first | They were plain beeps. Xan plays without sound, but some friends like it. No files to load, so the game still opens straight from `index.html` |
+| The game can be installed from the browser and played offline (`sw.js`, `manifest.webmanifest`) | A native app would add an Xcode project, and sharing it with friends takes a paid Apple account. This way they still only need a link, and updates arrive by themselves |
 | Venue names decide the levels | Friends can compare by playing the same venue. The Daily button fills in a name made from the date, so they don't have to agree on one |
 
 Color shuffle always leaves a winnable position. It trades colors only within a size, or the seats for a color would no longer match its riders, and it refuses only after trying every single trade. Airlift, reverse, color swap, valet and waiting area do not promise that. A valet move is refused only if it would lock vehicles in a ring, because then the lot could never empty.
@@ -99,6 +100,8 @@ A bus swinging out of the lot at an angle may brush a neighbor that is still par
 **Blocking.** Overlaps thinner than `GRAZE` don't block. It was set by looking at real cases: much higher, and vehicles that clearly stick into a row stop blocking; much lower, and hairline contacts block. The hover beam is drawn at the width that has to be clear, so keep the two in step.
 
 **Levels.** `makeLevel` builds up to 16 candidates and keeps the one closest to the target difficulty and most crowded. Difficulty is how often a careless simulated player loses. Raise `GEN` when generated levels change.
+
+**Offline.** `sw.js` fetches every file each time the page is opened, and uses the new ones only if all of them arrive within 3 seconds; a late set is stored for next time. So a release shows at once, and old and new scripts never mix. Every file the game loads has to be in `FILES`, which `npm test` checks. It is off on `localhost`, where it could serve old code; use `127.0.0.1` to try it. Never rename or delete `sw.js`: browsers that have it would keep the old one. To retire it, publish one that unregisters itself.
 
 **Saves.** `boot` still converts saves from early versions. New fields need a default for saves that lack them.
 

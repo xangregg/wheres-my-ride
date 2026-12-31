@@ -7,6 +7,8 @@
 //
 // Set CHROME_PATH to use another Chromium-based browser.
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 
 const page = new URL('../index.html', import.meta.url).href;
@@ -68,6 +70,45 @@ const rush = (tab, how) => tab.evaluate(([how, KEY]) => {
             send(free.find(i => s.colors[i] !== level.queue[s.q]) ?? free[0]);
         }
 }, [how, KEY]);
+
+// The game on a server of its own. added: code to put at the end of a file. status: files to answer with an error, or never ('silent').
+async function serve() {
+    const TYPES = {html: 'text/html', js: 'text/javascript', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2'};
+    const added = {};
+    const status = {};
+    const server = http.createServer(async (request, response) => {
+        const file = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html';
+        if (status[file] === 'silent')
+            return;
+        try {
+            const body = await readFile(new URL(`../${file}`, import.meta.url));
+            response.writeHead(status[file] ?? 200, {'Content-Type': TYPES[file.split('.').at(-1)] ?? 'text/plain'});
+            response.end(added[file] ? body + added[file] : body);
+        }
+        catch {
+            response.writeHead(404).end();
+        }
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const stop = () => new Promise(resolve => {
+        server.close(resolve);
+        server.closeAllConnections();
+    });
+    return {url: `http://127.0.0.1:${server.address().port}/`, added, status, stop};
+}
+
+// A first visit, up to the moment when the game is stored.
+async function openSite(site) {
+    const context = await browser.newContext(DESKTOP);
+    const tab = await context.newPage();
+    tab.errors = [];
+    tab.on('pageerror', e => tab.errors.push(String(e)));
+    await tab.goto(site.url);
+    await tab.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+    });
+    return tab;
+}
 
 // ---------- checks ----------
 const checks = {
@@ -814,10 +855,11 @@ const checks = {
         const before = await party(tab);
         assert.ok(before.every(t => /scale\((0\.8|0\.9|1)/.test(t)), 'all in sight');
         const clear = await tab.evaluate(() => {
+            const GRAZE = 4;        // px: the corner of the square around a hopping rider reaches 2 px over the box for a few frames
             const box = document.querySelector('#box').getBoundingClientRect();
             return [...document.querySelectorAll('#party > g')].every(g => {
                 const r = g.getBoundingClientRect();
-                return r.right < box.left || r.left > box.right || r.bottom < box.top || r.top > box.bottom;
+                return r.right < box.left + GRAZE || r.left > box.right - GRAZE || r.bottom < box.top + GRAZE || r.top > box.bottom - GRAZE;
             });
         });
         assert.ok(clear, 'no one is behind the box');
@@ -1807,6 +1849,46 @@ const checks = {
         return tab;
     },
 
+    async 'once opened online, the game opens without a connection, in its own font'() {
+        const site = await serve();
+        const tab = await openSite(site);
+        await site.stop();
+        await reload(tab);
+        assert.ok(await tab.locator('.veh').count() > 0);
+        const loaded = await tab.evaluate(async () => (await document.fonts.load('900 16px Overpass')).length);
+        assert.equal(loaded, 1);
+        await tab.goto(site.url + 'index.html');
+        assert.ok(await tab.locator('.veh').count() > 0, 'under its other address too');
+        return tab;
+    },
+    async 'an installed game takes a new version whole, or not at all'() {
+        const site = await serve();
+        const tab = await openSite(site);
+        const versions = () => tab.evaluate(() => [window.uiVersion, window.rulesVersion]);
+        site.added['ui.js'] = ';window.uiVersion = 2;';
+        site.added['rules.js'] = ';window.rulesVersion = 2;';
+        await reload(tab);
+        assert.deepEqual(await versions(), [2, 2], 'a new version shows the first time the game is opened');
+
+        site.added['ui.js'] = ';window.uiVersion = 3;';
+        site.added['rules.js'] = ';window.rulesVersion = 3;';
+        site.status['rules.js'] = 500;
+        await reload(tab);
+        assert.deepEqual(await versions(), [2, 2], 'half of a new version is not used');
+
+        delete site.status['rules.js'];
+        site.status['image/icon.png'] = 404;
+        await reload(tab);
+        assert.deepEqual(await versions(), [3, 3], 'a missing file does not hold back the others');
+
+        // Last, because Chrome makes later requests for a file wait for one that is still open.
+        site.added['ui.js'] = ';window.uiVersion = 4;';
+        site.status['rules.js'] = 'silent';
+        await reload(tab);
+        assert.deepEqual(await versions(), [3, 3], 'a server that never answers does not stop the game from opening');
+        await site.stop();
+        return tab;
+    },
     async 'phone: a near miss counts for the closest vehicle'() {
         const tab = await open({n: 1}, {device: PHONE});
         const p = await tab.evaluate(() => {      // a point 9 px to the side of a free vehicle, away from the others

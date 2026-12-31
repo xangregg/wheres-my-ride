@@ -8,6 +8,15 @@ A color-matching parking puzzle. You're the dispatcher: send cars, vans and buse
 
 Plain HTML, CSS and JavaScript. There is no build step, and nothing to install to play or to run the main tests.
 
+## Install it
+
+It can run as an app of its own, in its own window and without a connection. Open the address above, then:
+
+- **Mac:** in Safari, File > Add to Dock. In Chrome, the install button in the address bar.
+- **iPhone or iPad:** in Safari, Share > Add to Home Screen.
+
+Open the installed game once while online; after that it needs no connection. The app may keep its own saved game and scores, apart from the browser's.
+
 ## Run it
 
 Open `index.html` in a browser, or serve the folder:
@@ -34,10 +43,13 @@ Check the traffic in Chrome, about eight minutes:
 | `rules.js` | Game rules, level generator and solver. No drawing, so it also runs in Node |
 | `sound.js` | The sounds, made with Web Audio. No files |
 | `ui.js` | Drawing, animation, traffic, power-ups, achievements, high scores, stats and saving |
+| `sw.js` | Stores the game's files, so that it opens without a connection. A new file has to be added to its list |
+| `manifest.webmanifest` | The name, icons and colors of the installed game |
+| `font/` | Overpass, the typeface, and its license |
 | `favicon.svg`, `apple-touch-icon.png` | The browser tab icon, and the same one for a phone's home screen |
 | `preview.png` | The picture in link previews |
-| `image/` | The picture shown above |
-| `test/` | Tests for `rules.js` |
+| `image/` | The picture shown above, and the icons of the installed game |
+| `test/` | Tests for `rules.js`, and for the list in `sw.js` |
 | `browser/` | Tests that play the game in Chrome |
 | `CLAUDE.md` | Design decisions and working notes, for Claude Code and anyone else picking this up |
 
@@ -51,4 +63,4 @@ Check the traffic in Chrome, about eight minutes:
 
 ## License
 
-[0BSD](LICENSE)
+[0BSD](LICENSE), except the font, which has [its own](font/OFL.txt)

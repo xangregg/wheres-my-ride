@@ -1,0 +1,14 @@
+{
+    "name": "Where’s My Ride?",
+    "description": "A color-matching parking puzzle",
+    "id": "./",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#8ccb6b",
+    "theme_color": "#8ccb6b",
+    "icons": [
+        {"src": "image/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": "image/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    ]
+}
