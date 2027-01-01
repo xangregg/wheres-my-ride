@@ -553,7 +553,8 @@ const checks = {
         await tab.click('#end');
         assert.match(await tab.textContent('#box'), /Restarts2/);
         await tab.click('#ey');
-        assert.deepEqual(await tab.locator('#box tbody td:nth-child(5)').allTextContents(), ['0', '2', '5', '–']);
+        assert.deepEqual(await tab.locator('#box tbody td:nth-child(4)').allTextContents(), ['11', '112 restarts', '115 restarts', '11']);      // the level, and a note below it
+        assert.deepEqual(await tab.locator('#box tbody td:last-child').evaluateAll(list => list.map(td => td.title.includes('restarts not counted'))), [false, false, false, true]);
         return tab;
     },
 

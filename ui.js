@@ -2175,11 +2175,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
 // The exact numbers behind a graph.
-    function facts({trail, coins, ppl}) {
+    function facts({trail, coins, ppl, restarts}) {
         const some = (n, thing) => `${num(n)} ${thing}${n === 1 ? '' : 's'}`;
         const peak = trail ? `Up to ${some(Math.max(...trail.map(t => t[1])), 'coin')}, ` : '';
         const won = trail ? `${some(trail.reduce((n, t) => n + (t[2] || 0), 0), 'achievement')}, ` : '';
-        return `${peak}${peak ? num(coins) : some(coins ?? 0, 'coin')} at the end, ${won}${some(ppl, 'rider')}`;
+        return `${peak}${peak ? num(coins) : some(coins ?? 0, 'coin')} at the end, ${won}${some(ppl, 'rider')}${restarts == null ? ', restarts not counted' : ''}`;       // in early games. No note means none
     }
 
 // A game at a glance: its coins over its moves, from 0 up to the most it had, with a dot where achievements were paid.
@@ -2207,11 +2207,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small><button type="button" class="again" title="Play this venue again">${esc(r.name)}</button></td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td title="${facts(r)}">${graph(r)}</td></tr>`;
+        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small><button type="button" class="again" title="Play this venue again">${esc(r.name)}</button></td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}${r.restarts ? `<small>${num(r.restarts)} restart${r.restarts === 1 ? '' : 's'}</small>` : ''}</td><td title="${facts(r)}">${graph(r)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const filter = `<select id="only" aria-label="Show difficulty">${[['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${t}</option>`).join('')}</select>`;    // a menu, so as not to look like the choice for the next game
         const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
-            : `<div class="scroll scores">${rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`}</div>`;
+            : `<div class="scroll scores">${rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`}</div>`;
         // Keep what was typed when the filter changes.
         const name = $('nn')?.value;
         const mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;
