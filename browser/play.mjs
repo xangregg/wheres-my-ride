@@ -396,6 +396,51 @@ const checks = {
         return tab;
     },
 
+    async 'Ounce of prevention takes a lost level, 3 free spaces and a power-up that saves it, and pays after the win'() {
+        const ounce = async tab => (await saved(tab)).game?.s.feats?.ounce;
+        const car = i => `.veh[data-i="${i}"]`;
+        const deep = [15, 8, 3, 33, 30, 19, 26, 22, 1, 27, 24, 29, 38, 34];
+        // openings that lose, and a use of each power-up that saves the level
+        const cases = [
+            {n: 7, mode: 'medium', sent: [4, 33, 0, 22, 18, 2, 1, 5, 17, 3], use: ['#hold']},
+            {n: 16, mode: 'hard', sent: [16], use: ['#swap', car(27), car(18)]},
+            {n: 18, mode: 'hard', sent: deep, use: ['#lift', car(5)]},
+            {n: 18, mode: 'hard', sent: deep, use: ['#reverse', car(31)]},
+            {n: 12, mode: 'medium', sent: [25, 26, 21, 12, 34], use: ['#valet', car(8), '.spot[data-way="1"]']},
+            {n: 12, mode: 'medium', sent: [25, 26, 21, 12, 34], use: ['#valet', car(8), '.spot[data-way="1"]'], device: PHONE}
+        ];
+        for (const {n, mode, sent, use, device} of cases) {
+            const tab = await open({n, mode}, {device});
+            for (const i of sent)
+                await click(tab, car(i));
+            assert.equal(await ounce(tab), undefined, use[0]);
+            for (const q of use)
+                await click(tab, q);
+            assert.equal(await ounce(tab), 1, use[0]);
+            assert.match(await tab.textContent('#say'), /Ounce of prevention! Now win the level/);
+            assert.deepEqual(tab.errors, []);
+            await tab.context().close();
+        }
+
+        const early = await open({n: 7});            // the same power-up, before anything is lost
+        await early.click('#hold');
+        assert.equal((await saved(early)).game.s.feats?.ounce, undefined);
+        await early.context().close();
+
+        const tab = await open({n: 7});
+        for (const q of [...cases[0].sent.map(car), '#hold'])
+            await click(tab, q);
+        await tab.evaluate(KEY => {
+            const level = Rules.makeLevel(7, 0, 5);
+            const {s} = JSON.parse(localStorage.getItem(KEY)).game;
+            s.bays.length = 5;
+            Rules.solve(level, s).moves.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
+        }, KEY);
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        assert.match(await tab.textContent('#box'), /Ounce of prevention\+50/);
+        return tab;
+    },
+
     async 'a click outside the achievements closes the list and does nothing else'() {
         const tab = await open({n: 8});
         const open8 = () => tab.isVisible('#ach');
@@ -1127,7 +1172,7 @@ const checks = {
     async 'Smooth operator counts levels from 4 on, and dropped achievements no longer count'() {
         const runs = [[3, false, 0], [5, true, 5]].map(async ([n, want, run]) => {
             const tab = await open({n, run: 4, ach: {open: 1, spare: 1}});
-            assert.match(await tab.textContent('#achn'), /^0 of 19/);
+            assert.match(await tab.textContent('#achn'), /^0 of 20/);
             await rush(tab, 'win');
             await tab.waitForSelector('#go', {timeout: END_WAIT});
             assert.equal((await tab.textContent('#box')).includes('Smooth operator'), want, `level ${n}`);
@@ -1408,7 +1453,7 @@ const checks = {
         await rush(jam, 'jam');
         await jam.waitForSelector('#sr', {timeout: END_WAIT});
         await jam.click('#achs');
-        assert.equal(await jam.locator('#ach li').count(), 19);
+        assert.equal(await jam.locator('#ach li').count(), 20);
         await jam.click('#ak');
         assert.ok(await jam.isVisible('#sr'));
         assert.deepEqual(jam.errors, []);
@@ -1592,7 +1637,7 @@ const checks = {
         const sum = (1000 + ppl).toLocaleString('en-US');
         assert.deepEqual(await table(tab), ['Games 0 2 0', 'Average level – 6.5 –', 'Best level – 11 –', `Riders – ${sum} –`, 'Restarts – 5 –']);
         const shown = await tallies(tab);
-        assert.equal(Object.keys(shown).length, 7 + 1 + 19);
+        assert.equal(Object.keys(shown).length, 7 + 1 + 20);
         assert.deepEqual([shown.Valet, shown.Airlift, shown['Head dispatcher']], ['2', '0', '0']);
 
         await tab.click('#sk');                                 // the form is as it was

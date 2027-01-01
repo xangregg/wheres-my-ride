@@ -59,6 +59,7 @@
     const ROOM = 3;                    // valet moves in one level that made room for another vehicle, for Room to maneuver
     const MIX = 5;                     // different power-ups in one level, for Power trip
     const GROUP = 12;                  // riders sent to the waiting area at once, for Standing room only. About half of the early levels have that many in a row
+    const SPARE = 3;                   // free spaces there have to be for Ounce of prevention. Of 4 on Hard, all would have to be free
     const CONVOY = 4;                  // vehicles leaving on one move. In simulations, 3 came by themselves on nearly every level
     const ACH = [
         ['bus', 'Bus depot', 'Fill 25 buses', 20],
@@ -74,6 +75,7 @@
         ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
         ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
+        ['ounce', 'Ounce of prevention', `With ${SPARE} spaces free, save a lost level with a power-up (not Color shuffle)`, 50],
         ['hole', 'Make a hole', `With no match free, clear ${HOLE} vehicles to reach one`, 40],
         ['room', 'Room to maneuver', `Make ${ROOM} valet moves in a level that open the way for others`, 50],
         ['first', 'Instant gratification', 'Clear a deck before sending anything else', 40],
@@ -1267,6 +1269,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (!aid && R.isEarly(level, s, i))
             s.early = (s.early || 0) + 1;
         const roomy = aid !== 'lift' && R.madeRoom(aid ? R.backwards(unturned()) : unturned(), s, i) >= ROOM;     // an airlift needs no room
+        const was = R.copy(s);
         const bay = R.send(level, s, i, log, !!aid);
         for (const l of log)
             if (l.aside)
@@ -1283,6 +1286,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             feat('hole');
         if (roomy)
             feat('room');
+        if (aid)
+            foresee(was);
         if (waited || R.decksOnly(level, s))            // before the move counts too: a valet move can leave only the decks
             feat('last');
         if (up >= 0 && !R.deckBusy(level, s, up)) {                       // that was the last one on its deck
@@ -1304,6 +1309,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         s.left = [...s.left ?? [], ...gone];         // in order, for the parade
         if (gone.length >= CONVOY)
             feat('convoy');
+    }
+
+// For the power-ups that take some thought: a shuffle always leaves a way to win. Call it after one is used. lot, was: how things were before.
+    function foresee(was, lot = level) {
+        if (!s.feats?.ounce && R.isPrevention(lot, was, level, s, SPARE))
+            feat('ounce');
     }
 
     const powersUsed = () => POWERS.filter(k => save.used[k]).length;
@@ -1399,6 +1410,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         const v = level.vehicles[i];
         const from = home(v);
+        const lot = level;
         pay('valet');
         R.noteValet(level, s, i);
         const roomy = R.madeRoom(unturned(), s, i, way) >= ROOM;
@@ -1408,6 +1420,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         render();
         if (roomy)
             feat('room');
+        foresee(s, lot);
         store();
         const g = car(i);
         const to = home(level.vehicles[i]);
@@ -1438,10 +1451,12 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             return;
         const a = first;
         const was = [s.colors[a], s.colors[i]];
+        const before = R.copy(s);
         pay('swap');
         [s.colors[a], s.colors[i]] = [was[1], was[0]];
         s.dig = null;
         setPick('');
+        foresee(before);
         hud();
         store();
         shuffling = true;
@@ -1507,11 +1522,13 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         pay('hold');
         const log = [];
         const c = COLORS[level.queue[s.q]][0];
+        const was = R.copy(s);
         const n = R.setAside(level, s, log);
         const base = log[0].from;
         departed(log);
         if (n >= GROUP)
             feat('aside');
+        foresee(was);
         for (const l of log)
             if (l.aside)
                 l.base = base;

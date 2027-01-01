@@ -338,6 +338,24 @@ test('clearing a deck is a rescue only with one free space left and the only mat
     assert.ok(!R.isRescue(boone, s, 0), 'another match that could go all along');
 });
 
+test('a power-up prevents a loss only if the level was lost before it, can be won after it, and had spaces to spare', () => {
+    const level = R.makeLevel(7, 0, 5, 1);
+    const s = R.start(level);
+    const aside = () => {
+        const t = R.copy(s);
+        R.setAside(level, t);
+        return t;
+    };
+    assert.ok(!R.isPrevention(level, s, level, aside(), 3), 'not lost yet');
+    for (const i of [4, 33, 0, 22, 18, 2, 1, 5, 17, 3])
+        assert.ok(R.send(level, s, i) >= 0);
+    const room = s.bays.slice(0, 5).filter(b => !b).length;
+    assert.ok(room >= 3);
+    assert.ok(R.isPrevention(level, s, level, aside(), 3));
+    assert.ok(!R.isPrevention(level, s, level, aside(), room + 1), 'too few spaces left');
+    assert.ok(!R.isPrevention(level, s, level, s, 3), 'still lost');
+});
+
 test('digging out a match counts what was cleared out of its way, by sending or by valet', () => {
     // Three cars in a row, all facing right: 2 blocks 1, and 1 blocks 0. Car 3 is on its own. The front of the line needs color 0.
     const vehicles = [2, 5, 8].map(x => ({x, y: .5, len: 2, a: 0, up: -1, under: -1})).concat({x: 2, y: 3.5, len: 2, a: 0, up: -1, under: -1});

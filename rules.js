@@ -226,6 +226,8 @@
         return free.length > 0 && free.every(i => level.vehicles[i].up >= 0);
     }
 
+    const FORESIGHT = 4000;            // positions to try for isPrevention. In simulations, at most 1% of searches needed more
+
 // Is sending i now a choice to plan ahead? Only if a match for the front of the line could have gone instead: with no
 // match free, sending another color is forced, and happens to players who never plan. And only while order matters: once
 // everything left in the lot fits in the free spaces, no order can lose.
@@ -243,6 +245,14 @@
         const room = s.bays.slice(0, level.bays).filter(b => !b).length;
         const match = freeList(level, s).filter(i => s.colors[i] === level.queue[s.q]);
         return room === 1 && match.length > 0 && match.every(i => level.blockers[i].some(j => level.vehicles[j].up === d));
+    }
+
+// Did a power-up save a level that was already lost, with this many free spaces to go? s and t are the play before and after it, and
+// after is the level once it was used, because a valet move changes the lot. Lost means for a player who pays for nothing more. If the
+// solver gives up on either one, it doesn't count.
+    function isPrevention(level, s, after, t, spare) {
+        const room = s.bays.slice(0, level.bays).filter(b => !b).length;
+        return room >= spare && solve(level, s, FORESIGHT).moves === null && !!solve(after, t, FORESIGHT).moves;
     }
 
 // Everything that has to go before vehicle i can: its blockers, their blockers, and so on.
@@ -849,6 +859,7 @@
         decksOnly,
         isEarly,
         isRescue,
+        isPrevention,
         noteValet,
         dugOut,
         madeRoom,
