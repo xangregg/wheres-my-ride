@@ -50,7 +50,7 @@
     const WAY = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
 // Name, free loading spaces, coins to start with. The choice holds for a whole game.
     const MODES = {easy: ['Easy', 5, 100], medium: ['Medium', 5, 50], hard: ['Hard', 4, 0]};
-// All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward two others.
+// All of them pay when a level is won. Rewards are small for the ones that come to anyone who keeps playing. The easy first levels don't count toward some others.
     const COUNTS_FROM = 4;             // level
     const EARLY_CALLS = 2;             // in one level, for Thinking ahead
     const FUMES = 40;                  // coins, for Running on fumes
@@ -72,8 +72,8 @@
         ['mix', 'Power trip', `Use ${MIX} different power-ups in one level`, 50],
         ['aside', 'Standing room only', `Send ${GROUP} riders to the waiting area at once`, 30],
         ['pair', 'Matching pair', 'Load 2 vehicles of one color at once', 10],
-        ['triple', 'Triple parked', 'Load 3 vehicles of one color at once', 50],
-        ['convoy', 'Convoy', `Send off ${CONVOY} full vehicles at once`, 50],
+        ['triple', 'Triple parked', `From level ${COUNTS_FROM}, load 3 vehicles of one color at once`, 50],
+        ['convoy', 'Convoy', `From level ${COUNTS_FROM}, send off ${CONVOY} full vehicles at once`, 50],
         ['early', 'Thinking ahead', `Call ${EARLY_CALLS} rides early, when a match was free`, 40],
         ['ounce', 'Ounce of prevention', `With ${SPARE} spaces free, save a lost level with a power-up (not Color shuffle)`, 50],
         ['hole', 'Make a hole', `With no match free, clear ${HOLE} vehicles to reach one`, 40],
@@ -83,6 +83,7 @@
         ['leap', 'Leap of faith', 'Uncover the only match with one space left, no Peek or restart', 50],
         ['both', 'Elevated priorities', 'Clear two decks before sending anything else', 100]
     ];
+    const LATER = ['triple', 'convoy'];     // on the first levels, only a message: there they carry almost no risk
     const ONCE = ['pair', 'all'];      // no message when these happen again: one is too common, and the other stays true
     const $ = id => document.getElementById(id);
     const svg = $('scene');
@@ -1790,8 +1791,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         return true;
     }
 
+    const counts = k => save.n >= COUNTS_FROM || !LATER.includes(k);
+
 // Only one that will pay mentions winning.
-    const cheer = (k, isNew = true) => say(`${ACH.find(a => a[0] === k)[1]}!${isNew && !save.ach[k] ? ' Now win the level.' : ''}`, 'win');
+    const cheer = (k, isNew = true) => say(`${ACH.find(a => a[0] === k)[1]}!${isNew && !save.ach[k] && counts(k) ? ' Now win the level.' : ''}`, 'win');
 
 // ---------- the parade ----------
 // When a level is won, everyone from its line marches around the box in rings, with those who
@@ -1962,7 +1965,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             stats.ach[k] = (stats.ach[k] || 0) + 1;
             add(`Achievement: ${t}`, c);
         };
-        ACH.filter(([k]) => met[k]).forEach(pay);
+        ACH.filter(([k]) => met[k] && counts(k)).forEach(pay);
         if (save.coins >= BANK)                   // checked last: the other rewards can push you over
             pay(ACH.find(([k]) => k === 'bank'));
         countUses();

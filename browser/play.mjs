@@ -702,10 +702,10 @@ const checks = {
         return open();
     },
 
-    async 'Convoy counts 4 vehicles leaving on one move, not 3, and pays on the win'() {
-        const tab = await open({n: 2, coins: 100, ach: {pair: 1, triple: 1, early: 1}});
-        const start = (want, all, on = tab) => on.evaluate(([want, all]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too
-            const level = Rules.makeLevel(2, 0, 5);
+    async 'Convoy counts 4 vehicles leaving on one move, not 3, and pays on the win from level 4 on'() {
+        const tab = await open({n: 4, coins: 100, ach: {pair: 1, triple: 1, early: 1}});
+        const start = (want, all, on = tab, n = 4) => on.evaluate(([want, all, n]) => {     // the first random game that wins, with this many leaving at once at most. all: play the last move too
+            const level = Rules.makeLevel(n, 0, 5);
             const r = Rules.rng(1);
             for (let k = 0; k < 20000; k++) {
                 const s = Rules.start(level);
@@ -726,7 +726,7 @@ const checks = {
                     return true;
                 }
             }
-        }, [want, all]);
+        }, [want, all, n]);
         assert.ok(await start(3, false));
         assert.equal((await saved(tab)).game.s.feats.convoy, undefined);
         await tab.click('#restart');
@@ -737,6 +737,15 @@ const checks = {
         await tab.waitForSelector('#go', {timeout: END_WAIT});
         assert.match(await tab.textContent('#box'), /Convoy\+50/);
 
+        const soon = await open({n: 2, coins: 100, ach: {pair: 1, triple: 1, early: 1, hole: 1}});
+        assert.ok(await start(4, true, soon, 2));
+        assert.match(await soon.textContent('#say'), /Convoy!(?! Now)/);
+        await soon.waitForSelector('#go', {timeout: END_WAIT});
+        assert.doesNotMatch(await soon.textContent('#box'), /Convoy/);
+        assert.equal((await saved(soon)).ach.convoy, undefined, 'still to be earned');
+        assert.deepEqual(soon.errors, []);
+        await soon.context().close();
+
         // Everything that can happen in a level was earned before: short messages, and no coins.
         const ach = {pair: 1, triple: 1, convoy: 1, early: 1, hole: 1, room: 1, mix: 1, aside: 1, first: 1, last: 1, leap: 1, both: 1};
         const again = await open({n: 2, coins: 100, ach});
@@ -744,7 +753,7 @@ const checks = {
             window.messages = [];
             new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(p => window.messages.push(p.textContent)))).observe(document.querySelector('#say'), {childList: true});
         });
-        assert.ok(await start(4, true, again));
+        assert.ok(await start(4, true, again, 2));
         await again.waitForSelector('#go', {timeout: END_WAIT});
         const messages = await again.evaluate(() => window.messages);
         assert.ok(messages.includes('Convoy!'), messages.join(' | '));
@@ -794,11 +803,11 @@ const checks = {
         return tab;
     },
 
-    async 'Triple parked and Instant gratification pay only on a win'() {
+    async 'Triple parked and Instant gratification pay only on a win, and the first only from level 4 on'() {
         // Triple parked: send three of one color, then restart or win. The search keeps the level winnable.
-        const tab = await open({n: 1, coins: 100, ach: {pair: 1}});
-        const go = () => tab.evaluate(() => {
-            const level = Rules.makeLevel(1, 0, 5);
+        const tab = await open({n: 4, coins: 100, ach: {pair: 1}});
+        const go = (on = tab, n = 4) => on.evaluate(n => {
+            const level = Rules.makeLevel(n, 0, 5);
             const click = i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
             const find = (s, path) => {
                 for (const i of Rules.freeList(level, s)) {
@@ -818,7 +827,7 @@ const checks = {
             const [first, rest] = find(Rules.start(level), []);
             first.forEach(click);
             window.finish = () => rest.forEach(click);
-        });
+        }, n);
         await go();
         assert.equal(await coins(tab), 100);
         assert.match(await said(tab), /Triple parked! Now win/);
@@ -830,6 +839,16 @@ const checks = {
         await tab.evaluate(() => window.finish());
         await tab.waitForSelector('#go', {timeout: END_WAIT});
         assert.match(await tab.textContent('#box'), /Triple parked\+50/);
+
+        const soon = await open({n: 1, coins: 100, ach: {pair: 1}});
+        await go(soon, 1);
+        assert.equal(await said(soon), 'Triple parked!');
+        await soon.evaluate(() => window.finish());
+        await soon.waitForSelector('#go', {timeout: END_WAIT});
+        assert.doesNotMatch(await soon.textContent('#box'), /Triple/);
+        assert.equal((await saved(soon)).ach.triple, undefined, 'still to be earned');
+        assert.deepEqual(soon.errors, []);
+        await soon.context().close();
 
         // Instant gratification: empty the deck first, in any order that works. No win, so no pay.
         const deck = await open({n: 4, coins: 100, ach: {pair: 1, triple: 1}});
