@@ -1733,6 +1733,52 @@ const checks = {
         return tab;
     },
 
+    async 'the high scores graph the coins over the moves, without the attempts that a restart took back'() {
+        const begun = {n: 1, max: 1, most: 999, coins: 300, moves: 0, trail: [[0, 300]], start: null};
+        const tab = await open({...begun, n: 7, max: 7, ach: {pair: 1}});
+        const trail = async () => (await saved(tab)).trail;
+        await tab.click('#hold');
+        await use(tab, 'swap');
+        assert.deepEqual(await trail(), [[0, 300], [1, 250], [2, 200]], 'two in a row are two moves');
+        await tab.waitForTimeout(REPAINT);
+        await use(tab, 'lift');
+        assert.deepEqual((await trail()).at(-1), [3, 150], 'an airlift and its vehicle are one move');
+        await tab.click('#restart');
+        await tab.click('#cy');
+        assert.deepEqual(await trail(), [[0, 300]]);
+        assert.equal((await saved(tab)).moves, 0);
+
+        await rush(tab, 'win');
+        await tab.waitForSelector('#go', {timeout: END_WAIT});
+        const {coins: won, ach, moves, trail: [, pay, ...rest]} = await saved(tab);
+        assert.deepEqual(rest, []);
+        assert.deepEqual(pay, [await tab.evaluate(() => Rules.makeLevel(7, 0, 5).vehicles.length), won, Object.keys(ach).length - 1]);
+        assert.equal(moves, pay[0]);
+        await tab.click('#go');
+        await tab.click('#hold');
+        await tab.click('#end');
+        await tab.click('#ey');
+        const [score] = await tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)), BOARD);
+        assert.deepEqual(score.trail.map(t => t.slice(0, 2)), [[0, 300], [moves, won], [moves + 1, won - 50], [moves + 1, won - 50]]);
+        assert.equal(await tab.locator('.mine .graph path').count(), 1);
+        assert.equal(await tab.locator('.mine .graph circle').count(), pay[2] ? 1 : 0);
+        const title = await tab.getAttribute('.mine td:last-child', 'title');
+        assert.match(title, new RegExp(`^Up to ${won} coins, ${won - 50} at the end, ${pay[2]} achievements?, [\\d,]+ riders$`));
+
+        // A game that began before this was kept, and one that ended before.
+        const old = await open({n: 3, trail: undefined, ppl: 90}, {scores: [{date: 1, name: 'A', mode: 'hard', level: 9, restarts: 0, ppl: 1234, coins: 5}]});
+        await old.click('#hold');
+        await old.click('#end');
+        await old.click('#ey');
+        assert.equal(await old.locator('tbody tr').count(), 2);
+        assert.equal(await old.locator('.graph').count(), 0);
+        assert.deepEqual(await old.locator('tbody td:last-child').allTextContents(), ['–', '–']);
+        assert.equal(await old.getAttribute('tbody tr td:last-child', 'title'), '5 coins at the end, 1,234 riders');
+        assert.deepEqual(old.errors, []);
+        await old.context().close();
+        return tab;
+    },
+
     async 'Share copies the result of the game just finished'() {
         const other = {date: 1, name: 'Marlowe Arena', mode: 'hard', level: 9, restarts: 0, ppl: 90, coins: 5};
         const text = (level, riders) => `Where’s My Ride? 🚕\nFirst game (Medium)\n🚗🚐🚌 Level ${level}\n${riders}\nhttps://xangregg.github.io/wheres-my-ride/`;

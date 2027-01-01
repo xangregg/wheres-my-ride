@@ -116,10 +116,14 @@
         spoiled: false,
         restarts: 0,
         again: 0,
+        moves: 0,
+        trail: [[0, MODES[mode][2]]],
         start: null,
         game: null,
         v: 2
-    });   // spoiled: restarted or used a power-up in this level. again: the last level that was restarted. start: what a restart puts back, {n, coins, used}.
+    });   // spoiled: restarted or used a power-up in this level. again: the last level that was restarted. start: what a restart puts back, {n, coins, used, moves, points}.
+       // moves: vehicles sent and power-ups used. trail: the coins after every change, as [moves, coins, achievements paid], for the graph in the
+       // high scores; null in a game that began before it was kept. A restart takes back both, so the graph has only the attempts that counted.
        // most: the most riders served so far, which a restart leaves alone, so that a power-up stays once it has appeared
     let save = {...fresh('First game', 'medium'), sound: false, fast: false};
     let scores = [];
@@ -1257,6 +1261,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         if (fee && !confirmed(i, cost, aid))
             return;
         moved = true;
+        save.moves++;
         if (aid)
             pay(aid);
         if (fee)
@@ -1327,6 +1332,9 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
 
     function pay(k, cost = price(k)) {                   // k: a power-up or 'space'
         save.coins -= cost;
+        if (!['lift', 'reverse', 'space'].includes(k))       // those come with a vehicle, which is the move
+            save.moves++;
+        save.trail?.push([save.moves, save.coins]);
         uses[k] = (uses[k] || 0) + 1;
         save.spoiled = moved = true;   // moved: there is something to restart
         save.used[k] = 1;
@@ -1484,6 +1492,10 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function rewind() {
         save.coins = save.start.coins;
         save.used = save.start.used;
+        if (save.trail) {
+            save.trail.length = save.start.points;
+            save.moves = save.start.moves;
+        }
     }
 
     function restart() {
@@ -1968,6 +1980,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         ACH.filter(([k]) => met[k] && counts(k)).forEach(pay);
         if (save.coins >= BANK)                   // checked last: the other rewards can push you over
             pay(ACH.find(([k]) => k === 'bank'));
+        save.trail?.push([save.moves, save.coins, rows.filter(([t]) => t.startsWith('Achievement')).length]);
         countUses();
         const next = save.max = Math.max(save.max, n + 1);
         const total = rows.reduce((a, r) => a + r[1], 0);
@@ -2161,6 +2174,28 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }, BEST);
     }
 
+// The exact numbers behind a graph.
+    function facts({trail, coins, ppl}) {
+        const some = (n, thing) => `${num(n)} ${thing}${n === 1 ? '' : 's'}`;
+        const peak = trail ? `Up to ${some(Math.max(...trail.map(t => t[1])), 'coin')}, ` : '';
+        const won = trail ? `${some(trail.reduce((n, t) => n + (t[2] || 0), 0), 'achievement')}, ` : '';
+        return `${peak}${peak ? num(coins) : some(coins ?? 0, 'coin')} at the end, ${won}${some(ppl, 'rider')}`;
+    }
+
+// A game at a glance: its coins over its moves, from 0 up to the most it had, with a dot where achievements were paid.
+// Each graph fills its cell, so heights don't compare between games. Steps, not slopes, because that is how coins change.
+    function graph(r) {
+        if (!r.trail)
+            return '–';                              // finished before this was kept
+        const end = r.trail.at(-1)[0];
+        const top = Math.max(1, ...r.trail.map(t => t[1]));
+        const x = m => (m / end * 100).toFixed(1);
+        const y = c => (100 - c / top * 100).toFixed(1);
+        const line = r.trail.map(([m, c], k) => k ? `H${x(m)}V${y(c)}` : `M0 ${y(c)}`).join('');
+        const dots = r.trail.filter(t => t[2]).map(([m, c]) => `<circle cx="${x(m)}%" cy="${y(c)}%" r="2.6"/>`).join('');
+        return `<svg class="graph" role="img" aria-label="${facts(r)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><path d="${line}"/></svg>${dots}</svg>`;
+    }
+
 // The high scores, with the form for the next game. Shown between games only.
     function board() {
         setPick('');
@@ -2172,11 +2207,11 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             month: 'short',
             day: 'numeric',
             year: 'numeric'
-        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small><button type="button" class="again" title="Play this venue again">${esc(r.name)}</button></td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td>${num(r.ppl)}</td></tr>`;
+        })}</b><small class="mode">${MODES[modeOf(r)][0]}</small><button type="button" class="again" title="Play this venue again">${esc(r.name)}</button></td><td>${MODES[modeOf(r)][0]}</td><td>${num(r.level)}</td><td>${r.restarts ?? '–'}</td><td title="${facts(r)}">${graph(r)}</td></tr>`;
         const rows = list.slice(0, 10).map(row).join('') + (mine > 9 ? row(list[mine], mine) : '');
         const filter = `<select id="only" aria-label="Show difficulty">${[['all', 'All'], ...Object.entries(MODES).map(([k, m]) => [k, m[0]])].map(([k, t]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${t}</option>`).join('')}</select>`;    // a menu, so as not to look like the choice for the next game
         const table = !scores.length ? '<p>You’re the dispatcher. Send rides that match the colors at the front of the line. If the loading spaces all fill up, you’re stuck.</p>'
-            : `<div class="scroll scores">${rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Riders</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`}</div>`;
+            : `<div class="scroll scores">${rows ? `<table><thead><tr><th></th><th>Date</th><th>Mode</th><th>Level</th><th>Restarts</th><th>Coins</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>No ${MODES[only][0].toLowerCase()} games finished yet.</p>`}</div>`;
         // Keep what was typed when the filter changes.
         const name = $('nn')?.value;
         const mode = document.querySelector('#nf input[name=mode]:checked')?.value || save.mode;
@@ -2257,7 +2292,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 restarts: save.restarts,
                 ppl: save.ppl,
                 colors: servedColors(),
-                coins: save.coins
+                coins: save.coins,
+                trail: save.trail && [...save.trail, [save.moves, save.coins]]
             });
             scores = ranked(scores);
             scores.length = Math.min(scores.length, 200);
@@ -2309,7 +2345,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 rewind();            // the level itself has changed since it was saved
             save.start = null;
         }
-        save.start ??= {n, coins: save.coins, used: {...save.used}};
+        save.start ??= {n, coins: save.coins, used: {...save.used}, moves: save.moves, points: save.trail?.length};
         while (s.bays.length < SPACES)
             s.bays.push(null);       // saved when a board had fewer
         save.most = Math.max(save.most, served());       // for games saved before this was counted
@@ -2644,6 +2680,8 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         }
         if (from) {
             delete from.rate;
+            if (!('trail' in from))
+                from.trail = null;                   // its start is missing
             if (!('restarts' in from))
                 from.restarts = null;                // not counted before they were free
             save = {...save, ...from};
