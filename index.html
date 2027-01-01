@@ -66,7 +66,7 @@ aside button svg{grid-row:1/3;width:34px;height:34px}#lift[aria-pressed=true],#s
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row button{display:block;min-height:44px;text-align:center;font-weight:700;padding:8px}
 #achs,#restart,#end{grid-column:1/-1}#ach{list-style:none;margin:0;padding:0;text-align:left;line-height:1.3;columns:2;column-gap:28px}#ach li{display:grid;grid-template-columns:1fr auto;gap:0 8px;break-inside:avoid;padding:3px 0}@media(max-width:560px){#ach{columns:1}#ach li{padding:5px 0}}
-#ach span{color:var(--soft);font-size:13px;grid-column:1}#ach .got b+b{color:light-dark(#2e7d32,#7ddb83);line-height:1}
+#ach span{color:var(--soft);font-size:13px;grid-column:1}#ach .got>:not([role=img]){opacity:.5}#ach .got b+b{color:light-dark(#2e7d32,#7ddb83);line-height:1}
 #box .stats th{position:static}#box .stats tbody th{text-align:left;font-size:inherit;color:inherit}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.pair button{margin:0}
 #box h3{margin:16px 0 4px;font-size:17px;text-align:left}.tally{list-style:none;margin:0;padding:0;columns:2;column-gap:28px;line-height:1.3;font-variant-numeric:tabular-nums}.tally li{display:flex;justify-content:space-between;gap:8px;break-inside:avoid;padding:3px 0;text-align:left}.tally .none{color:var(--soft)}.small .tally{font-size:14px;column-gap:16px}
 @media(max-width:350px){.stats,.small .tally{font-size:13px;column-gap:10px}.tally li{gap:4px}.small #box .stats :is(td,th){padding:6px 2px}}
