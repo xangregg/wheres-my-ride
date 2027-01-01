@@ -14,11 +14,16 @@
     const BEST = 2500;                 // ms that a new best is announced
     const COPIED = 2000;               // ms the Share button says so
 // Venues that send people to the curb, mostly made up, with names from around Chapel Hill and North Carolina. A game's venue also decides its levels.
-    const VENUES = [
-        [['Cogswell', 'Chapel Hill', 'Durham', 'Raleigh', 'Briar Creek', 'Boylan Heights', 'Glenwood', 'Fuquay-Varina', 'Wilmington', 'New Bern', 'Asheville', 'Boone'],
-            ['Grand Hotel', 'Hotel', 'Opera House', 'Concert Hall', 'Theater', 'Arena', 'Stadium', 'Ballroom', 'Museum', 'Convention Center', 'Meeting House']],
-        [['Cape Fear', 'Lake Forest', 'Braggtown', 'Hayti', 'Hillandale', 'Carrboro', 'Hillsborough', 'Meadowmont', 'Franklin', 'Northside'],
-            ['Planetarium', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park']]
+    const PLACES = [
+        'Cogswell', 'Chapel Hill', 'Durham', 'Raleigh', 'Briar Creek', 'Boylan Heights', 'Glenwood', 'Fuquay-Varina',
+        'Wilmington', 'New Bern', 'Asheville', 'Boone', 'Wilson', 'Mebane', 'Apex', 'Lakewood', 'Cary',
+        'Cape Fear', 'Lake Forest', 'Braggtown', 'Hayti', 'Hillandale', 'Carrboro', 'Hillsborough', 'Meadowmont',
+        'Franklin', 'Northside', 'Haw River', 'Saxapahaw', 'Rosemary', 'Cornwallis', 'Calvander'
+    ];
+    const KINDS = [
+        'Grand Hotel', 'Hotel', 'Opera House', 'Concert Hall', 'Theater', 'Arena', 'Stadium', 'Ballroom', 'Museum',
+        'Convention Center', 'Meeting House', 'Cinema', 'Food Hall', 'Aquarium',
+        'Planetarium', 'Resort', 'Lounge', 'Supper Club', 'Spa', 'Music Hall', 'Comedy Club', 'Water Park'
     ];
 // The storage keys keep the game's first name, Loading Zone, so that saved games and scores carry over.
     const PRICE = {hold: 50, swap: 50, lift: 50, reverse: 30, valet: 20, peek: 20, shuffle: 90};
@@ -1968,8 +1973,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     function venue() {                            // a random venue not on the board yet
         let t;
         for (let k = 0; k < 50; k++) {
-            const [names, kinds] = any(VENUES);
-            t = `${any(names)} ${any(kinds)}`;
+            t = `${any(PLACES)} ${any(KINDS)}`;
             if (t !== save.name && !scores.some(r => r.name === t))
                 break;
         }
