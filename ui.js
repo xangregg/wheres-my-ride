@@ -155,8 +155,8 @@
         catch { /* play on without saving */ }
     };
 // Messages are pills that stack in a corner of the board and fade away. Kinds: 'ask' stays until it is answered,
-// 'win' is an achievement, 'tip' lingers. Repeating a message replaces the old copy.
-    function say(text, kind = '') {
+// 'win' is an achievement, 'tip' lingers. Repeating a message replaces the old copy. icon: a picture to copy to the front.
+    function say(text, kind = '', icon = null) {
         const box = $('say');
         for (const p of [...box.children])
             if (p.textContent === text || kind === 'ask' && p.dataset.kind === 'ask')
@@ -165,6 +165,8 @@
             return;
         const p = document.createElement('p');
         p.textContent = text;
+        if (icon)
+            p.prepend(icon.cloneNode(true));
         p.dataset.kind = kind;
         box.append(p);
         while (box.children.length > 4)
@@ -1630,7 +1632,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         save.most = Math.max(before, served());
         for (const k in OPENS)
             if (before < OPENS[k] && unlocked(k))
-                say(`Now open: ${$(k).querySelector('b').textContent.toLowerCase()}.`, 'tip');
+                say(`New power-up available: ${$(k).querySelector('b').textContent}`, 'tip', $(k).querySelector('svg'));
     }
 
     function tip(n) {

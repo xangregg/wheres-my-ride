@@ -145,7 +145,8 @@ const checks = {
         }, KEY);
         assert.equal(found, 'ok');
         assert.equal(await powers(tab), 'valet');
-        assert.match(await said(tab), /Now open: valet/);
+        assert.equal(await said(tab), 'New power-up available: Valet');
+        assert.equal(await tab.locator('#say p:last-child svg').count(), 1);
         await tab.click('#restart');
         await tab.click('#cy');
         assert.equal(await powers(tab), 'valet');
