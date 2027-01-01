@@ -21,7 +21,8 @@ const END_WAIT = 60000; // ms for the last vehicles of a level to drive off
 const browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'});
 
 // ---------- helpers ----------
-// A page partway through a game. save: fields to set in the saved game. scores: finished games.
+// A page partway through a game. save: fields to set in the saved game. scores: finished games. Every power-up is open from level 3
+// on, unless save.most says otherwise.
 async function open(save, {device = DESKTOP, scores = []} = {}) {
     const context = await browser.newContext(device);
     const tab = await context.newPage();
@@ -32,7 +33,7 @@ async function open(save, {device = DESKTOP, scores = []} = {}) {
         await tab.evaluate(([KEY, BOARD, save, scores]) => {
             const old = JSON.parse(localStorage.getItem(KEY));
             localStorage.setItem(KEY, JSON.stringify({
-                ...old, name: 'First game', mode: 'medium', max: save.n, ended: 0, coins: 500, fast: true, ach: {}, game: null, ...save
+                ...old, name: 'First game', mode: 'medium', max: save.n, most: save.n > 2 ? 999 : 0, ended: 0, coins: 500, fast: true, ach: {}, game: null, ...save
             }));
             localStorage.setItem(BOARD, JSON.stringify(scores));
         }, [KEY, BOARD, save, scores]);
@@ -122,17 +123,50 @@ const checks = {
         return tab;
     },
 
-    async 'power-ups appear level by level, and stay for a player who has met them'() {
+    async 'power-ups appear one at a time as riders are served, and stay after a restart'() {
+        // finished games make no difference
+        const tab = await open({n: 2, ppl: 70}, {scores: [{date: 1, name: 'x', mode: 'easy', level: 7, ppl: 1, coins: 1}]});
+        assert.equal(await powers(tab), '');
+        assert.match(await said(tab), /Now open: a paid space/);
+        // one click at a time: the rules settle at once, so the button must be there when the riders' count says so
+        const found = await tab.evaluate(KEY => {
+            const level = Rules.makeLevel(2, 0, 5);
+            const s = Rules.start(level);
+            const shown = () => !document.querySelector('#valet').hidden;
+            for (const i of Rules.solve(level, s).moves) {
+                Rules.send(level, s, i);
+                document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true}));
+                if (shown() !== 70 + s.q >= 120)
+                    return `wrong with ${70 + s.q} riders`;
+                if (shown())
+                    return JSON.parse(localStorage.getItem(KEY)).most === 70 + s.q ? 'ok' : 'not saved';
+            }
+            return 'never';
+        }, KEY);
+        assert.equal(found, 'ok');
+        assert.equal(await powers(tab), 'valet');
+        assert.match(await said(tab), /Now open: valet/);
+        await tab.click('#restart');
+        await tab.click('#cy');
+        assert.equal(await powers(tab), 'valet');
+        await reload(tab);
+        assert.equal(await powers(tab), 'valet');
+        return tab;
+    },
+
+    async 'each number of riders opens one more power-up, and a new game starts without any'() {
         const seen = [];
-        for (const n of [2, 3, 5, 6, 7]) {
-            const tab = await open({n});
-            seen.push((await powers(tab)).split(' ').filter(Boolean).length);
-            assert.match(await said(tab), /New: /);
+        for (const ppl of [119, 120, 200, 250, 330, 400, 500]) {        // as in a game saved before the count was kept
+            const tab = await open({n: 3, ppl, most: undefined});
+            seen.push(await powers(tab));
             await tab.context().close();
         }
-        assert.deepEqual(seen, [0, 2, 5, 5, 7]);       // levels 5 and 7 have a deck, so Peek is there too
-        const tab = await open({n: 1}, {scores: [{date: 1, name: 'x', mode: 'easy', level: 7, ppl: 1, coins: 1}]});
-        assert.equal(await powers(tab), 'hold lift reverse shuffle swap valet');
+        assert.deepEqual(seen, ['', 'valet', 'hold valet', 'hold lift valet', 'hold lift swap valet', 'hold lift reverse swap valet', 'hold lift reverse shuffle swap valet']);
+        const tab = await open({n: 6});
+        await tab.click('#end');
+        await tab.click('#ey');
+        await tab.click('#nf .big');
+        assert.equal(await powers(tab), '');
         return tab;
     },
 

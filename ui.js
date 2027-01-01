@@ -30,8 +30,9 @@
     const RISE = {hold: 10, swap: 10, lift: 10, reverse: 10, valet: 5};      // coins; each use of one of these adds this to its own price, until the next level
     const ROLL = 450;                  // ms for a price to turn to its new value
     const POWERS = Object.keys(PRICE);
-// The level where each power-up first appears, so that a new player isn't shown everything at once. Peek comes with the decks.
-    const UNLOCK = {hold: 3, lift: 3, swap: 5, shuffle: 5, reverse: 6, valet: 7};
+// How many riders have to be served in a game before each power-up appears, one at a time, from the middle of level 2 to early in
+// level 5. The same in every game, so that scores compare. Nearly always that is during a level, not as it ends. Peek comes with the decks.
+    const OPENS = {valet: 120, hold: 200, lift: 250, swap: 330, reverse: 400, shuffle: 500};
 // Every board has the same spaces. The ones that aren't free cost coins each time a vehicle parks there, and open at a level of their own.
     const SPACES = 6;
     const SPACE_PRICE = [60, 85];      // coins, for the first paid space and the second. More than a first Airlift or swap, which take more thought
@@ -107,6 +108,7 @@
         run: 0,
         bus: 0,
         ppl: 0,
+        most: 0,
         used: {},
         spoiled: false,
         restarts: 0,
@@ -114,7 +116,8 @@
         start: null,
         game: null,
         v: 2
-    });   // spoiled: restarted or used a power-up in this level. again: the last level that was restarted. start: what a restart puts back, {n, coins, used}
+    });   // spoiled: restarted or used a power-up in this level. again: the last level that was restarted. start: what a restart puts back, {n, coins, used}.
+       // most: the most riders served so far, which a restart leaves alone, so that a power-up stays once it has appeared
     let save = {...fresh('First game', 'medium'), sound: false, fast: false};
     let scores = [];
 // Kept for good, apart from the high scores, which drop the lowest games. Games and what they add up to are by difficulty:
@@ -1163,7 +1166,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
     }
 
 // ---------- paid spaces ----------
-    const paidOpen = () => Math.max(save.max, farthest()) >= PAID_FROM;
+    const paidOpen = () => save.max >= PAID_FROM;
     const spacePrice = (t = s) => paidOpen() ? SPACE_PRICE[R.paidSpace(level, t) - level.bays] ?? 0 : 0;     // of the next space, or 0 if it is free or there is none
 
 // Gridlock: no free space is left, nor a paid one that the player has the coins for.
@@ -1291,6 +1294,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
             if (!paid && save.again !== save.n && R.isRescue(level, s, up) && mark('leap'))      // blindly: Peek or an earlier try would have shown it
                 leapt = up;     // the message waits for the deck to lift, or it would give away what is there
         }
+        reveal();
         hud();
         store();
     }
@@ -1513,6 +1517,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
                 l.base = base;
         vis++;
         playBoarding(log, Promise.resolve());
+        reveal();
         hud();
         store();
         say(`${n === 1 ? `One ${c} rider is` : `${n} ${c} riders are`} waiting to the side.`);
@@ -1600,20 +1605,25 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         deck: 'Big deck night: half the lot is underneath.'
     };
 
-// The farthest level reached in finished games. Power-ups met in one game stay available in the next.
-    const farthest = () => Math.max(0, ...scores.map(r => +r.level || 0));
-    const unlocked = k => Math.max(save.max, farthest()) >= UNLOCK[k];
+    const unlocked = k => save.most >= OPENS[k];
+
+// Call this after riders board, and before hud().
+    function reveal() {
+        const before = save.most;
+        save.most = Math.max(before, served());
+        for (const k in OPENS)
+            if (before < OPENS[k] && unlocked(k))
+                say(`Now open: ${$(k).querySelector('b').textContent.toLowerCase()}.`, 'tip');
+    }
 
     function tip(n) {
         if (n === 1)
             return `${TAP} a vehicle that has a clear way out. Match the front of the line.`;
-        if (n === PAID_FROM && farthest() < n)
-            return 'New: a paid space, for when the free ones are full.';
+        if (n === PAID_FROM)
+            return 'Now open: a paid space, for when the free ones are full.';
         if (n === 4)
             return 'New: a parking deck. Drive everything off it to see what’s underneath.';
-        const names = Object.keys(UNLOCK).filter(k => UNLOCK[k] === n && farthest() < n).map(k => $(k).querySelector('b').textContent.toLowerCase());
-        const fresh = names.length ? `New: ${names.join(' and ')}.` : '';
-        return [NIGHT[level.night], fresh].filter(Boolean).join(' ');
+        return NIGHT[level.night] ?? '';
     }
 
 // ---------- panels ----------
@@ -1627,7 +1637,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const poor = k => save.coins < price(k);
         for (const k in PRICE)
             dial($(k), price(k));
-        for (const k in UNLOCK)
+        for (const k in OPENS)
             $(k).hidden = !unlocked(k);
         $('shuffle').disabled = poor('shuffle');
         $('hold').disabled = poor('hold') || !!parading || !!s.aside || !R.group(level, s);
@@ -2280,6 +2290,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         save.start ??= {n, coins: save.coins, used: {...save.used}};
         while (s.bays.length < SPACES)
             s.bays.push(null);       // saved when a board had fewer
+        save.most = Math.max(save.most, served());       // for games saved before this was counted
         setLevel();
         setPick('');
         hide();

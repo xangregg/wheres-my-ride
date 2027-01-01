@@ -32,7 +32,7 @@ for (const name of levels.length ? levels : ['5', '8', '11', '12', '13', '14', '
     await tab.evaluate(([n, mode]) => {
         const key = 'loading-zone-1';
         const save = JSON.parse(localStorage.getItem(key));
-        Object.assign(save, {name: 'First game', mode, n, max: n, ended: 0, coins: 90000, fast: true, ach: {}, game: null});
+        Object.assign(save, {name: 'First game', mode, n, max: n, ended: 0, coins: 90000, most: 999, fast: true, ach: {}, game: null});
         localStorage.setItem(key, JSON.stringify(save));
     }, [n, hard ? 'hard' : 'easy']);
     await tab.reload();
