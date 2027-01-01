@@ -267,6 +267,17 @@ test('a valet move keeps the lot sound', () => {
     assert.ok(moves > 100 && reached > 10, `${moves} moves, ${reached} levels finished`);
 });
 
+test('on a slant night, the angles are mixed and the lot is not half empty', () => {
+    for (const n of [9, 18])
+        for (let k = 0; k < 12; k++) {
+            const level = R.makeLevel(n, R.seedOf(`Slant ${k}`), 5, 1);
+            const share = level.vehicles.filter(v => v.a % 4 === 1).length / level.vehicles.length;
+            const full = level.vehicles.reduce((a, v) => a + v.len, 0) / (level.cols * level.rows);
+            assert.ok(Math.max(share, 1 - share) < .72, `level ${n}, ${k}: ${share}`);
+            assert.ok(full > .54, `level ${n}, ${k}: ${full}`);
+        }
+});
+
 test('a valet takes a vehicle past a slanted neighbor as far as the hover path shows', () => {
     // From Cogswell Theater, hard, level 5: a car going up, with a slanted van beside its way and a car 2 cells ahead.
     const car = (x, y, a, len = 2) => ({x, y, a, len, up: -1, under: -1});

@@ -15,7 +15,7 @@
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3];
     const SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 8;                                     // raise when generated levels change
+    const GEN = 9;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -538,10 +538,12 @@
     }
 
 // From level 6, the levels without an ordinary deck take turns being a special night. Same rules, unusual lot.
-// lens: the vehicle lengths in use. big: width in cells of a deck that runs the full depth of the lot.
+// lens: the vehicle lengths in use. big: width in cells of a deck that runs the full depth of the lot. patient: pack the lot
+// with more tries, because slanted vehicles leave it half empty otherwise. mixed: levels where a larger share of the vehicles
+// than this are parallel to each other are less likely to be chosen. A slant night was too easy without these two and a higher target.
     const NIGHTS = [
         {night: 'bus', lens: [3]},
-        {night: 'slant', diag: 1},
+        {night: 'slant', diag: 1, patient: true, mixed: .6, target: 1},
         {night: 'deck', decks: 1, big: 7, cols: 12, rows: 7}
     ];
     const FIRST_NIGHT = 6;
@@ -570,8 +572,12 @@
         };
     }
 
+// When to stop packing: after this many vehicles in a row found no place, each after this many tries.
+    const PACK = {misses: 6, tries: 90};
+    const PATIENT = {misses: 12, tries: 300};
+
 // Fill a box with vehicles. Of several places that fit, take the one that sits snugly against its neighbors.
-    function pack(r, box, fill, diag, ok, lens) {
+    function pack(r, box, fill, diag, ok, lens, {misses, tries} = PACK) {
         const vs = [];
         const ou = r();
         const ov = r();
@@ -581,11 +587,11 @@
             const q = y - w.y;
             return Math.abs(p * DX[w.a] + q * DY[w.a]) < w.len / 2 && Math.abs(q * DX[w.a] - p * DY[w.a]) < .5;
         });
-        for (let miss = 0; miss < 6 && area < fill * box.w * box.h;) {
+        for (let miss = 0; miss < misses && area < fill * box.w * box.h;) {
             const tilt = r() < diag;
             let best = null;
             let top = -1;
-            for (let t = 0, fits = 0; t < 90 && fits < 14; t++) {
+            for (let t = 0, fits = 0; t < tries && fits < 14; t++) {
                 const len = pick(r, lens || (area < box.w * box.h * .25 ? [3, 3, 2.5, 2] : [2, 2, 2.5, 2.5, 3]));
                 const v = {len, a: tilt ? pick(r, [1, 3]) : r() < .55 ? 0 : 2};
                 if (tilt) {   // a grid turned by 45 degrees, so tilted ones sit flush together
@@ -648,7 +654,7 @@
             const share = out / 21 * v.len;
             v.under = hid ? decks.indexOf(d) : v.under >= 0 ? v.under : -1;
             return hid || out === 21 || share > .9;
-        }), o.lens);
+        }), o.lens, o.patient ? PATIENT : PACK);
         for (const v of vs) {
             v.up = -1;
             v.under = decks.findIndex(d => corners(v).every(([x, y]) => inside(d, x, y, .06)));
@@ -747,6 +753,12 @@
         return h >>> 0;
     }
 
+// The share of the vehicles that are parallel to each other, in a lot where all of them are slanted: from .5 to 1.
+    function parallel(vehicles) {
+        const share = vehicles.filter(v => v.a % 4 === 1).length / vehicles.length;
+        return Math.max(share, 1 - share);
+    }
+
     function makeLevel(n, seed = 0, bays = 4, paid = 0) {
         const r = rng((n * 7919 + 17) ^ seed);
         const o = settings(n);
@@ -759,7 +771,8 @@
             good++;
             l.loss = lossRate(l, r);
             const full = l.vehicles.reduce((a, v) => a + (v.up < 0 ? v.len : 0), 0) / (o.cols * o.rows);
-            const off = Math.abs(l.loss - o.target) + 2 * Math.max(0, .74 - full);   // right difficulty, and a crowded lot
+            const same = o.mixed ? Math.max(0, parallel(l.vehicles) - o.mixed) : 0;
+            const off = Math.abs(l.loss - o.target) + 2 * Math.max(0, .74 - full) + 2 * same;   // right difficulty, a crowded lot, and mixed angles
             if (off < gap) {
                 gap = off;
                 best = l;
