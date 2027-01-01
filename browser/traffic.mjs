@@ -2,10 +2,10 @@
 // vehicles on the move or at the curb overlap. A level that never finishes means the traffic has deadlocked.
 //
 //   npm install            (once; uses the Chrome you already have)
-//   npm run test:browser              levels 5, 8, 11, 12 and 13, then 8 and 11 with valet moves along the way,
+//   npm run test:browser              levels 5, 8 and 11 to 14, then 8 and 11 with valet moves along the way,
 //                                     8, 11 and 12 backing out whatever can, 8 also on both phones,
-//                                     2, 6 and 8 on a phone (8 turns the lot), 8 on a tall phone,
-//                                     and 6 and 9 with the paid spaces in use, 9 also on a tall phone
+//                                     2, 6, 8 and 13 on a phone (8 and 13 turn the lot), 8 and 13 on a tall phone,
+//                                     and 6, 9 and 13 with the paid spaces in use, 9 also on a tall phone
 //   npm run test:browser -- 20 21v 3p 5h  other levels; v adds the valet moves, p plays on a phone-sized board,
 //                                     t on a taller one, where the loading spaces are steeper and closer together,
 //                                     h plays on Hard and fills both paid spaces,
@@ -23,7 +23,7 @@ tab.on('pageerror', e => errors.push(String(e)));
 await tab.goto(page);
 
 let failed = false;
-for (const name of levels.length ? levels : ['5', '8', '11', '12', '13', '8v', '11v', '8r', '11r', '12r', '8rp', '8rt', '2p', '6p', '8p', '8t', '6h', '9h', '9ht']) {
+for (const name of levels.length ? levels : ['5', '8', '11', '12', '13', '14', '8v', '11v', '8r', '11r', '12r', '8rp', '8rt', '2p', '6p', '8p', '13p', '8t', '13t', '6h', '9h', '13h', '9ht']) {
     const n = parseInt(name);
     const valet = name.includes('v');
     const hard = name.includes('h');

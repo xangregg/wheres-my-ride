@@ -208,6 +208,14 @@ test('special nights take turns from level 6, and leave the other levels alone',
     }
 });
 
+test('the lot grows again at levels 10 and 13, except on a night with its own size', () => {
+    const size = n => {
+        const {cols, rows} = R.makeLevel(n, 0);
+        return `${cols}x${rows}`;
+    };
+    assert.deepEqual([8, 10, 11, 12, 13, 14, 20].map(size), ['14x8', '15x8', '15x8', '12x7', '16x9', '16x9', '16x9']);
+});
+
 test('a turned lot is the same puzzle', () => {
     for (const n of LEVELS) {
         const level = levelFor(n);

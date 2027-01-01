@@ -8,7 +8,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 - Keep `rules.js` free of drawing and DOM code, so that Node can test it.
 - `npm test` (seconds): run after any change to `rules.js`, or to which files the game loads.
 - `npm run test:play` (half a minute, needs `npm install` once): run after any change to `ui.js`, `index.html` or `sw.js`.
-- `npm run test:browser` (about eight minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
+- `npm run test:browser` (about eleven minutes, needs `npm install` once): run after any change to driving, bays, roads or boarding in `ui.js`.
 - Look at visual changes in a browser at about 1000 px and 700 px wide, on a phone both upright and on its side, and in light and dark mode.
 - To try a level, set `n` and `max` in the `loading-zone-1` local storage entry, set `game` to `null`, and reload.
 
@@ -73,6 +73,7 @@ A color-matching parking puzzle game for the browser, made to share with friends
 | Blocked vehicles show only the contact edge on hover | Highlighting the whole blocker lit up vehicles the pointer wasn't on |
 | The van marker shows the next color that needs a ride | It can differ from the rider standing on it, because it follows the rules, not the animation. That is intended, for fast players |
 | Messages are pills in the bottom-left corner | A line below the board took space and was easy to miss. There is no message for an ordinary blocked vehicle: the bump and flash say it |
+| The lot grows twice more, to 15 x 8 cells at level 10 and 16 x 9 at level 13 (`LOTS`) | Xan's idea: the lot, colors and crowding all stopped growing by level 7. At level 14 it takes vehicles from 39 to 48 and draws them about 9% smaller. In simulations a good player won that level without help 29% of the time on Medium (was 49%) and 13% on Hard (was 28%). It is harder because it is longer: there is hardly more choice at any moment. The step at 10 adds only about 2 vehicles and no measurable difficulty. 18 x 10 had over 40% more riders, and cells of 22 px on a short phone |
 | Every third level from 6 is a special night (`NIGHTS`): all buses, all slanted, or one big deck | Nothing new happened after level 10. These reuse existing parts, so there are no new rules to learn. They began at 12, where levels stopped growing, but with `RAMP` at 2 that is level 7, and in simulations a good player reached 12 without a restart only 14% of the time on Medium. Level 6 had nothing new, and no deck, so it stays a breather |
 | Phones get their own layout (`SMALL_SCREEN`): full-width board, messages in the road, and small power-up buttons instead of the full ones. Upright, everything else is in a "..." menu, and nothing scrolls | Messages covered the lot. The full buttons were below the small ones and took half the page. A small button that spends coins at once takes two taps, because a picture alone doesn't say what it does, and one that is off still explains itself when tapped. On its side, a phone has room beside the board, so there is no menu |
 | On touch screens, holding a vehicle (`HOLD`) shows what hovering shows, and lifting the finger sends nothing. The first tap on a blocked vehicle says so, once (`save.looked`) | A path showed only after tapping a blocked vehicle (the tap focuses it, and that still works), so there was no way to look without risking a move |
@@ -101,7 +102,7 @@ Color shuffle always leaves a winnable position. It trades colors only within a 
 
 A vehicle that backs out (`reverseOut`) follows a second path from the point where it changes gear. The first path has to end with both axles on a straight, and the second has to go back over it, or the vehicle jumps there.
 
-A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 15 px for a frame or two, and one turning into a bay may brush its neighbor by up to about 6 px. `route` shapes the turns to keep it that low (`EARLY_TURN`, `LOW_TURN`); the traffic test samples frames, so a layout that only just fits can pass by luck. Repeat it when changing sizes. Both are accepted, and the browser test allows for them.
+A bus swinging out of the lot at an angle may brush a neighbor that is still parked, by up to about 17 px for a frame or two, and one turning into a bay may brush its neighbor by up to about 6 px. `route` shapes the turns to keep it that low (`EARLY_TURN`, `LOW_TURN`); the traffic test samples frames, so a layout that only just fits can pass by luck. Repeat it when changing sizes. Both are accepted, and the browser test allows for them, just barely: it allows 16 and 6, and on a tall phone, levels 14 and 16 went over by half a pixel for one frame in 3 of 5 runs.
 
 **Blocking.** Overlaps thinner than `GRAZE` don't block. It was set by looking at real cases: much higher, and vehicles that clearly stick into a row stop blocking; much lower, and hairline contacts block. The hover beam is drawn at the width that has to be clear, so keep the two in step.
 

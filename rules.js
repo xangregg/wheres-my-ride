@@ -15,7 +15,7 @@
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3];
     const SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 7;                                     // raise when generated levels change
+    const GEN = 8;                                     // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -548,13 +548,17 @@
 
 // How fast the levels grow. At 1, a good player could hardly lose before level 10; at 2, trouble starts around level 5.
     const RAMP = 2;
+// The largest lot from each level on, in cells across and down. Lots grow to the first of these by level 6. The later steps
+// draw every vehicle smaller, so there are only two.
+    const LOTS = [[1, 14, 8], [10, 15, 8], [13, 16, 9]];
 
     function settings(n) {
+        const [, cols, rows] = LOTS.findLast(([from]) => n >= from);
         const night = n >= FIRST_NIGHT && n % 3 === 0 ? NIGHTS[(n - FIRST_NIGHT) / 3 % NIGHTS.length] : null;
         const step = 1 + (n - 1) * RAMP;
         return {
-            cols: Math.min(14, 9 + Math.floor((step - 1) / 2)),
-            rows: Math.min(8, 5 + Math.floor(step / 3)),
+            cols: Math.min(cols, 9 + Math.floor((step - 1) / 2)),
+            rows: Math.min(rows, 5 + Math.floor(step / 3)),
             colors: Math.min(7, 3 + Math.floor(step / 3)),
             fill: Math.min(.9, .55 + step * .04),
             diag: n < 2 ? 0 : Math.min(.45, .2 + step * .03),
