@@ -61,6 +61,11 @@ Check the traffic in Chrome, about eleven minutes:
 - **Prices, difficulties and achievements** are the constants at the top of `ui.js`.
 - **Saved games, scores and stats** are in the browser's local storage, under `loading-zone-1`, `loading-zone-scores` and `loading-zone-stats` (the game's first name). Renaming the keys would lose them.
 
+## Notes
+
+- The app includes minimal usage tracking with Plausible, which doesn't use cookies. Its [data policy](https://plausible.io/data-policy) describes what is collected.
+- Most of the code was written by Claude Opus.
+
 ## License
 
 [0BSD](LICENSE), except the font, which has [its own](font/OFL.txt)
