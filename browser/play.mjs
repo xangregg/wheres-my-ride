@@ -403,7 +403,7 @@ const checks = {
         const deep = [15, 8, 3, 33, 30, 19, 26, 22, 1, 27, 24, 29, 38, 34];
         // openings that lose, and a use of each power-up that saves the level
         const cases = [
-            {n: 7, mode: 'medium', sent: [4, 33, 0, 22, 18, 2, 1, 5, 17, 3], use: ['#hold']},
+            {n: 5, mode: 'medium', sent: [25, 9, 32, 15, 26, 24, 16, 22], use: ['#hold']},
             {n: 16, mode: 'hard', sent: [16], use: ['#swap', car(27), car(18)]},
             {n: 18, mode: 'hard', sent: deep, use: ['#lift', car(5)]},
             {n: 18, mode: 'hard', sent: deep, use: ['#reverse', car(31)]},
@@ -423,16 +423,16 @@ const checks = {
             await tab.context().close();
         }
 
-        const early = await open({n: 7});            // the same power-up, before anything is lost
+        const early = await open({n: 5});            // the same power-up, before anything is lost
         await early.click('#hold');
         assert.equal((await saved(early)).game.s.feats?.ounce, undefined);
         await early.context().close();
 
-        const tab = await open({n: 7});
+        const tab = await open({n: 5});
         for (const q of [...cases[0].sent.map(car), '#hold'])
             await click(tab, q);
         await tab.evaluate(KEY => {
-            const level = Rules.makeLevel(7, 0, 5);
+            const level = Rules.makeLevel(5, 0, 5);
             const {s} = JSON.parse(localStorage.getItem(KEY)).game;
             s.bays.length = 5;
             Rules.solve(level, s).moves.forEach(i => document.querySelector(`.veh[data-i="${i}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true})));
@@ -1717,7 +1717,7 @@ const checks = {
     async 'Share copies the result of the game just finished'() {
         const other = {date: 1, name: 'Marlowe Arena', mode: 'hard', level: 9, restarts: 0, ppl: 90, coins: 5};
         const text = (level, riders) => `Where’s My Ride? 🚕\nFirst game (Medium)\n🚗🚐🚌 Level ${level}\n${riders}\nhttps://xangregg.github.io/wheres-my-ride/`;
-        for (const [game, want] of [[{n: 4, ppl: 1234, restarts: 2}, text('4, 2 restarts', '🔴🔵🟡🟢 1,234 riders')], [{n: 8, ppl: 700, restarts: 1}, text('8, 1 restart', '🔴🔵🟡🟢🟣🌸⚪ 700 riders')],
+        for (const [game, want] of [[{n: 4, ppl: 1234, restarts: 2}, text('4, 2 restarts', '🔴🔵🟡🟢 1,234 riders')], [{n: 9, ppl: 700, restarts: 1}, text('9, 1 restart', '🔴🔵🟡🟢🟣🌸⚪ 700 riders')],
             [{n: 4, ppl: 50, restarts: 0}, text('4', '🔴🔵🟡🟢 50 riders')], [{n: 4, ppl: 50, restarts: undefined, start: undefined}, text('4', '🔴🔵🟡🟢 50 riders')]])
             for (const api of [true, false]) {       // the clipboard API, and the older way for browsers that refuse it
                 const tab = await open(game, {scores: [other]});

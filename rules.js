@@ -15,7 +15,7 @@
     const SLIDE_MIN = .4;                              // cells; shorter moves aren't worth offering
     const LENS = [2, 2.5, 3];
     const SEATS = {2: 4, 2.5: 6, 3: 8};             // vehicle length in cells -> seats
-    const GEN = 9;                                     // raise when generated levels change
+    const GEN = 10;                                    // raise when generated levels change
 
     function rng(seed) {   // mulberry32
         let a = seed >>> 0;
@@ -571,7 +571,7 @@
         return {
             cols: Math.min(cols, 9 + Math.floor((step - 1) / 2)),
             rows: Math.min(rows, 5 + Math.floor(step / 3)),
-            colors: Math.min(7, 3 + Math.floor(step / 3)),
+            colors: Math.min(7, 3 + Math.floor(n / 2)),      // each number lasts two levels: 3, 4, 4, 5, 5, 6, 6, 7
             fill: Math.min(.9, .55 + step * .04),
             diag: n < 2 ? 0 : Math.min(.45, .2 + step * .03),
             decks: n < 4 || n % 3 === 0 ? 0 : n >= 7 && n % 2 === 0 ? 2 : 1,

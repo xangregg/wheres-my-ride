@@ -190,6 +190,10 @@ test('a call is early by choice only when a match for the front was free, and or
     assert.equal(R.copy({...R.start(levelFor(2)), early: 2}).early, 2);     // a color swap or shuffle keeps the count
 });
 
+test('each number of colors lasts two levels, up to 7', () => {
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => new Set(R.makeLevel(n, 0).colors).size), [3, 4, 4, 5, 5, 6, 6, 7, 7, 7]);
+});
+
 test('special nights take turns from level 6, and leave the other levels alone', () => {
     const nights = LEVELS.filter(n => levelFor(n).night);
     assert.deepEqual(nights, LEVELS.filter(n => n >= 6 && n % 3 === 0));
@@ -321,25 +325,25 @@ test('clearing a deck is a rescue only with one free space left and the only mat
     assert.ok(!rescue([1, 1, 0], [used, null, null]), 'a match in the open only');
     assert.ok(!rescue([1, 1, 1], [used, null, null]), 'no match');
 
-    // From Boone Hotel, hard, level 5: a green bus sticks out from under the deck, so it is in sight, but not what is in its way.
-    const boone = R.makeLevel(5, R.seedOf('Boone Hotel'), 4, 2);
-    const BUS = 0;
-    const s = R.start(boone);
-    assert.equal(boone.vehicles[BUS].under, -1);
-    const others = R.freeList(boone, s).filter(i => boone.vehicles[i].up < 0);
-    boone.vehicles.forEach((v, i) => {
+    // First seen at Boone Hotel: a bus sticks out from under the deck, so it is in sight, but not what is in its way.
+    const hall = R.makeLevel(4, R.seedOf('Hall 3'), 4, 2);
+    const BUS = 7;
+    const s = R.start(hall);
+    assert.equal(hall.vehicles[BUS].under, -1);
+    const others = R.freeList(hall, s).filter(i => hall.vehicles[i].up < 0);
+    hall.vehicles.forEach((v, i) => {
         s.out[i] = +(v.up === 0);
     });
     s.colors = s.colors.map((c, i) => i === BUS ? 0 : 1);
-    s.q = boone.queue.indexOf(0);
+    s.q = hall.queue.indexOf(0);
     s.bays = [used, used, used, null, null, null];
-    assert.ok(R.isRescue(boone, s, 0), 'partly in sight');
+    assert.ok(R.isRescue(hall, s, 0), 'partly in sight');
     s.colors[others[0]] = 0;
-    assert.ok(!R.isRescue(boone, s, 0), 'another match that could go all along');
+    assert.ok(!R.isRescue(hall, s, 0), 'another match that could go all along');
 });
 
 test('a power-up prevents a loss only if the level was lost before it, can be won after it, and had spaces to spare', () => {
-    const level = R.makeLevel(7, 0, 5, 1);
+    const level = R.makeLevel(5, 0, 5, 1);
     const s = R.start(level);
     const aside = () => {
         const t = R.copy(s);
@@ -347,7 +351,7 @@ test('a power-up prevents a loss only if the level was lost before it, can be wo
         return t;
     };
     assert.ok(!R.isPrevention(level, s, level, aside(), 3), 'not lost yet');
-    for (const i of [4, 33, 0, 22, 18, 2, 1, 5, 17, 3])
+    for (const i of [25, 9, 32, 15, 26, 24, 16, 22])
         assert.ok(R.send(level, s, i) >= 0);
     const room = s.bays.slice(0, 5).filter(b => !b).length;
     assert.ok(room >= 3);
