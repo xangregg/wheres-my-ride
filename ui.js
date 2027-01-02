@@ -2193,7 +2193,7 @@ ${tree(4, h - 2, 21)}${tree(w - 4, h - 2, 21)}
         const y = c => (100 - c / top * 100).toFixed(1);
         const line = r.trail.map(([m, c], k) => k ? `H${x(m)}V${y(c)}` : `M0 ${y(c)}`).join('');
         const dots = r.trail.filter(t => t[2]).map(([m, c]) => `<circle cx="${x(m)}%" cy="${y(c)}%" r="2.6"/>`).join('');
-        return `<svg class="graph" role="img" aria-label="${facts(r)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><path d="${line}"/></svg>${dots}</svg>`;
+        return `<svg class="graph" role="img" aria-label="${facts(r)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><path class="fill" d="${line}V100H0Z"/><path d="${line}"/></svg>${dots}</svg>`;
     }
 
 // The high scores, with the form for the next game. Shown between games only.

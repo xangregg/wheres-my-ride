@@ -1761,7 +1761,7 @@ const checks = {
         await tab.click('#ey');
         const [score] = await tab.evaluate(BOARD => JSON.parse(localStorage.getItem(BOARD)), BOARD);
         assert.deepEqual(score.trail.map(t => t.slice(0, 2)), [[0, 300], [moves, won], [moves + 1, won - 50], [moves + 1, won - 50]]);
-        assert.equal(await tab.locator('.mine .graph path').count(), 1);
+        assert.equal(await tab.locator('.mine .graph path').count(), 2, 'the line and the fill under it');
         assert.equal(await tab.locator('.mine .graph circle').count(), pay[2] ? 1 : 0);
         const title = await tab.getAttribute('.mine td:last-child', 'title');
         assert.match(title, new RegExp(`^Up to ${won} coins, ${won - 50} at the end, ${pay[2]} achievements?, [\\d,]+ riders$`));
